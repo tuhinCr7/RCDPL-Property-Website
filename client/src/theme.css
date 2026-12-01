@@ -1,0 +1,83 @@
+:root {
+  --rc-green-light: #8BC34A;
+  --rc-green: #1B9B47;
+  --rc-green-dark: #147A38;
+  --rc-blue: #2487CE;
+  --rc-blue-dark: #1B6BA6;
+  --rc-ink: #1E2A32;
+  --rc-bg: #F4F9F3;
+
+  /* Override Bootstrap's colours */
+  --bs-primary: #1B9B47;
+  --bs-primary-rgb: 27, 155, 71;
+  --bs-success: #1DB04B;
+  --bs-success-rgb: 29, 176, 75;
+  --bs-info: #2487CE;
+  --bs-info-rgb: 36, 135, 206;
+  --bs-link-color: #2487CE;
+  --bs-link-color-rgb: 36, 135, 206;
+  --bs-link-hover-color: #1B6BA6;
+  --bs-link-hover-color-rgb: 27, 107, 166;
+  --bs-body-color: #1E2A32;
+}
+
+body { background: var(--rc-bg); }
+h1, h2, h3, h4, h5 { color: var(--rc-blue-dark); font-weight: 600; }
+
+/* Keep the footer at the bottom on short pages */
+#root { min-height: 100vh; display: flex; flex-direction: column; }
+#root > .container { flex: 1; }
+
+/* Buttons */
+.btn-primary, .btn-success {
+  --bs-btn-bg: #1B9B47;
+  --bs-btn-border-color: #1B9B47;
+  --bs-btn-hover-bg: #147A38;
+  --bs-btn-hover-border-color: #147A38;
+  --bs-btn-active-bg: #116A31;
+  --bs-btn-active-border-color: #116A31;
+  --bs-btn-disabled-bg: #1B9B47;
+  --bs-btn-disabled-border-color: #1B9B47;
+}
+.btn-outline-primary {
+  --bs-btn-color: #1B9B47;
+  --bs-btn-border-color: #1B9B47;
+  --bs-btn-hover-bg: #1B9B47;
+  --bs-btn-hover-border-color: #1B9B47;
+  --bs-btn-active-bg: #147A38;
+  --bs-btn-active-border-color: #147A38;
+}
+
+/* Navbar */
+.rc-navbar { background: #fff; border-bottom: 3px solid var(--rc-green); }
+.rc-navbar .navbar-brand img { height: 42px; width: auto; }
+.rc-navbar .nav-link { color: var(--rc-ink); font-weight: 500; }
+.rc-navbar .nav-link:hover { color: var(--rc-green); }
+
+/* Hero banner */
+.rc-hero {
+  background: linear-gradient(135deg, var(--rc-green) 0%, var(--rc-blue) 100%);
+  color: #fff;
+}
+.rc-hero h1 { color: #fff; }
+
+/* Cards and tables */
+.card { border: 0; box-shadow: 0 2px 10px rgba(0,0,0,.07); }
+.table > thead { --bs-table-bg: #e6f3e6; }
+
+/* Footer */
+.rc-footer {
+  background: #fff;
+  border-top: 3px solid var(--rc-green);
+}
+.rc-footer-title {
+  color: var(--rc-blue-dark);
+  font-weight: 700;
+  margin-bottom: 0.75rem;
+}
+.rc-footer-link {
+  color: var(--rc-ink);
+  text-decoration: none;
+  line-height: 2;
+}
+.rc-footer-link:hover { color: var(--rc-green); }
