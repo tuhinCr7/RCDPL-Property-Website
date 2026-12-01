@@ -1,0 +1,33 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import api from '../api';
+
+export default function Projects() {
+  const [projects, setProjects] = useState([]);
+  useEffect(() => { api.get('/projects').then((r) => setProjects(r.data)); }, []);
+
+  return (
+    <>
+      <h3>Our Projects</h3>
+      <div className="row">
+        {projects.length === 0 && <p>No projects yet.</p>}
+        {projects.map((p) => (
+          <div className="col-md-4 mb-3" key={p.id}>
+            <div className="card h-100">
+              {p.cover_image && <img src={p.cover_image} className="card-img-top" alt={p.name} />}
+              <div className="card-body">
+                <h5>{p.name}</h5>
+                <p className="mb-2">
+                  {p.location}<br />
+                  {p.total_area_acres} acres · <span className="text-capitalize">{p.development_status}</span><br />
+                  Available plots: {p.available_plots}
+                </p>
+                <Link to={`/projects/${p.slug}`} className="btn btn-primary btn-sm">Details</Link>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}
