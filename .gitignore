@@ -1,0 +1,16 @@
+
+# secrets
+.env
+.env.*
+!.env.example
+
+# dependencies and build
+node_modules/
+dist/
+
+# macOS
+.DS_Store
+
+# uploaded files (keep the folder, not the images)
+server/uploads/*
+!server/uploads/.gitkeep
