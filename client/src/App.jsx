@@ -1,6 +1,9 @@
 import { Routes, Route } from 'react-router-dom';
 import Navbar from './components/Navbar';
+<<<<<<< HEAD
 import Footer from './components/Footer';
+=======
+>>>>>>> e13bed1b47cf663acfd1e8c8032666a0e2404e34
 import ProtectedRoute from './components/ProtectedRoute';
 import Home from './pages/Home';
 import Login from './pages/Login';
@@ -23,6 +26,7 @@ export default function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/projects" element={<Projects />} />
+<<<<<<< HEAD
           <Route
             path="/projects/add"
             element={<ProtectedRoute roles={MANAGERS}><AddProject /></ProtectedRoute>}
@@ -36,6 +40,16 @@ export default function App() {
         </Routes>
       </div>
       <Footer />
+=======
+          <Route path="/projects/add" element={
+            <ProtectedRoute roles={MANAGERS}><AddProject /></ProtectedRoute>} />
+          <Route path="/projects/:slug" element={<ProjectDetail />} />
+          <Route path="/projects/:slug/add-plot" element={
+            <ProtectedRoute roles={MANAGERS}><AddPlot /></ProtectedRoute>} />
+          <Route path="/plots" element={<Plots />} />
+        </Routes>
+      </div>
+>>>>>>> e13bed1b47cf663acfd1e8c8032666a0e2404e34
     </>
   );
 }
