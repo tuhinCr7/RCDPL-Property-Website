@@ -2,28 +2,48 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import path from 'path';
+import fs from 'fs';
+import { fileURLToPath } from 'url';
+
 import authRoutes from './routes/auth.js';
 import projectRoutes from './routes/projects.js';
 import plotRoutes from './routes/plots.js';
+import manageRoutes from './routes/manage.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const uploadDir = path.join(__dirname, 'uploads');
+if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
 
 const app = express();
+const PORT = process.env.PORT || 5001;
+
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 app.use(cors());
 app.use(express.json());
-app.use('/uploads', express.static('uploads'));
 
+// Uploaded images
+app.use('/uploads', express.static(uploadDir));
+
+// Health check
+app.get('/api/health', (req, res) => res.json({ ok: true }));
+
+// API routes
 app.use('/api/auth', authRoutes);
 app.use('/api/projects', projectRoutes);
 app.use('/api/plots', plotRoutes);
+app.use('/api', manageRoutes); // edit project / edit plot / plot status
 
-// Central error handler
-app.use((err, req, res, next) => {
-  console.error(err);
-  if (err.code === '23514') return res.status(400).json({ message: 'Invalid value for a field' });
-  if (err.message?.includes('image') || err.code === 'LIMIT_FILE_SIZE')
-    return res.status(400).json({ message: err.message });
-  res.status(500).json({ message: 'Server error' });
+// Unknown API route
+app.use('/api', (req, res) => {
+  res.status(404).json({ message: 'Not found', error: 'Not found' });
 });
 
-app.listen(process.env.PORT || 5000, () =>
-  console.log(`API running on http://localhost:${process.env.PORT || 5000}`));
+// Central error handler (also catches upload errors)
+app.use((err, req, res, next) => {
+  console.error(err);
+  const message = err.code === 'LIMIT_FILE_SIZE' ? 'Image is too large (max 5 MB)' : 'Server error';
+  res.status(err.code === 'LIMIT_FILE_SIZE' ? 400 : 500).json({ message, error: message });
+});
+
+app.listen(PORT, () => console.log(`API running on http://localhost:${PORT}`));
