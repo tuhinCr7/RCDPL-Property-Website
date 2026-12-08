@@ -15,6 +15,7 @@ import AddPlot from './pages/AddPlot';
 import EditProject from './pages/EditProject';
 import EditPlot from './pages/EditPlot';
 import AdminLeads from './pages/AdminLeads';
+import AdminDashboard from './pages/AdminDashboard';
 
 const MANAGERS = ['content_admin', 'sys_admin'];
 const STAFF = ['sales', 'content_admin', 'sys_admin'];
@@ -60,6 +61,11 @@ export default function App() {
           />
 
           <Route path="/plots" element={<Plots />} />
+
+          <Route
+            path="/admin"
+            element={<ProtectedRoute roles={MANAGERS}><AdminDashboard /></ProtectedRoute>}
+          />
 
           <Route
             path="/admin/leads"

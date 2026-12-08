@@ -8,7 +8,7 @@ export default function Plots() {
   const [filters, setFilters] = useState({
     location: params.get('location') || '',
     minPrice: '', maxPrice: params.get('maxPrice') || '', minSize: params.get('minSize') || '',
-    facing: '', corner: false, sort: 'latest', status: 'available',
+    facing: '', corner: false, sort: 'latest', status: params.get('status') === 'all' ? '' : (params.get('status') || 'available'),
   });
   const [plots, setPlots] = useState([]);
 
