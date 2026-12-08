@@ -1,4 +1,4 @@
-import { Routes, Route, Link } from 'react-router-dom';
+import { Routes, Route, Link, useLocation } from 'react-router-dom';
 
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
@@ -16,6 +16,9 @@ import EditProject from './pages/EditProject';
 import EditPlot from './pages/EditPlot';
 import AdminLeads from './pages/AdminLeads';
 import AdminDashboard from './pages/AdminDashboard';
+import AdminPlots from './pages/AdminPlots';
+import AdminProjects from './pages/AdminProjects';
+import AdminLayout from './components/AdminLayout';
 
 const MANAGERS = ['content_admin', 'sys_admin'];
 const STAFF = ['sales', 'content_admin', 'sys_admin'];
@@ -31,10 +34,21 @@ function NotFound() {
 }
 
 export default function App() {
+  const location = useLocation();
+  const isAdminRoute = location.pathname.startsWith('/admin');
   return (
     <>
-      <Navbar />
-      <main className="flex-grow-1">
+      {!isAdminRoute && <Navbar />}
+      {isAdminRoute ? (
+        <Routes>
+          <Route path="/admin" element={<ProtectedRoute roles={MANAGERS}><AdminLayout /></ProtectedRoute>}>
+            <Route index element={<AdminDashboard />} />
+            <Route path="plots" element={<AdminPlots />} />
+            <Route path="projects" element={<AdminProjects />} />
+            <Route path="leads" element={<AdminLeads />} />
+          </Route>
+        </Routes>
+      ) : <main className="flex-grow-1">
         <div className="container py-4">
           <Routes>
           <Route path="/" element={<Home />} />
@@ -62,21 +76,11 @@ export default function App() {
 
           <Route path="/plots" element={<Plots />} />
 
-          <Route
-            path="/admin"
-            element={<ProtectedRoute roles={MANAGERS}><AdminDashboard /></ProtectedRoute>}
-          />
-
-          <Route
-            path="/admin/leads"
-            element={<ProtectedRoute roles={STAFF}><AdminLeads /></ProtectedRoute>}
-          />
-
           <Route path="*" element={<NotFound />} />
           </Routes>
         </div>
-      </main>
-      <Footer />
+      </main>}
+      {!isAdminRoute && <Footer />}
     </>
   );
 }
