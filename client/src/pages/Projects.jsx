@@ -8,7 +8,11 @@ export default function Projects() {
 
   return (
     <>
-      <h3>Our Projects</h3>
+      <header className="page-header">
+        <p className="eyebrow">RCPDL developments</p>
+        <h1>Our Projects</h1>
+        <p>Discover thoughtfully planned developments in locations with lasting potential.</p>
+      </header>
       <div className="row">
         {projects.length === 0 && <p>No projects yet.</p>}
         {projects.map((p) => (
@@ -16,6 +20,7 @@ export default function Projects() {
             <div className="card project-card h-100">
               {p.cover_image && <img src={p.cover_image} className="card-img-top project-card-image" alt={p.name} />}
               <div className="card-body">
+                <p className="eyebrow mb-2">{p.location}</p>
                 <h5>{p.name}</h5>
                 <p className="mb-2">
                   {p.location}<br />

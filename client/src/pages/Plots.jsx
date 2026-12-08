@@ -7,7 +7,7 @@ export default function Plots() {
   const [params] = useSearchParams();
   const [filters, setFilters] = useState({
     location: params.get('location') || '',
-    minPrice: '', maxPrice: '', minSize: '',
+    minPrice: '', maxPrice: params.get('maxPrice') || '', minSize: params.get('minSize') || '',
     facing: '', corner: false, sort: 'latest', status: 'available',
   });
   const [plots, setPlots] = useState([]);
@@ -25,7 +25,11 @@ export default function Plots() {
 
   return (
     <>
-      <h3>Available Plots</h3>
+      <header className="page-header">
+        <p className="eyebrow">RCPDL inventory</p>
+        <h1>Available Plots</h1>
+        <p>Search current availability across our developments.</p>
+      </header>
       <form className="row g-2 mb-4" onSubmit={(e) => { e.preventDefault(); load(); }}>
         <div className="col-md-3"><input className="form-control" placeholder="Location" value={filters.location} onChange={set('location')} /></div>
         <div className="col-md-2"><input className="form-control" placeholder="Min price" value={filters.minPrice} onChange={set('minPrice')} /></div>
@@ -60,7 +64,7 @@ export default function Plots() {
         <div className="col-md-2"><button className="btn btn-primary w-100">Filter</button></div>
       </form>
 
-      <table className="table">
+      <div className="table-responsive"><table className="table mb-0">
         <thead>
           <tr><th>Project</th><th>Plot</th><th>Size</th><th>Price</th><th>Facing</th><th>Status</th></tr>
         </thead>
@@ -76,7 +80,7 @@ export default function Plots() {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
     </>
   );
 }

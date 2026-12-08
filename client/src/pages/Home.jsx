@@ -1,65 +1,62 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../api';
+import StatusBadge from '../components/StatusBadge';
+
+const katha = (sqft) => Number.isFinite(Number(sqft)) ? `${(Number(sqft) / 720).toFixed(2)} Katha` : 'Size on request';
+const price = (value) => Number(value) > 0 ? `৳ ${Number(value).toLocaleString()}` : 'Contact for price';
 
 export default function Home() {
-  const [featured, setFeatured] = useState([]);
-  const [location, setLocation] = useState('');
+  const [projects, setProjects] = useState([]);
+  const [plots, setPlots] = useState([]);
+  const [search, setSearch] = useState({ location: '', minSize: '', maxPrice: '' });
   const navigate = useNavigate();
 
   useEffect(() => {
-    api.get('/projects?featured=true').then((r) => setFeatured(r.data));
+    Promise.all([api.get('/projects'), api.get('/plots', { params: { status: 'available' } })])
+      .then(([projectResponse, plotResponse]) => { setProjects(projectResponse.data); setPlots(plotResponse.data); })
+      .catch(() => {});
   }, []);
 
-  return (
-    <>
-      <div className="rc-hero p-5 mb-4 rounded">
-        <h1>Find Your Perfect Plot</h1>
-        <p className="lead mb-0">
-          Trusted plots and projects from RC Property Development Ltd.
-        </p>
-        <form
-          className="d-flex gap-2 mt-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            navigate(`/plots?location=${encodeURIComponent(location)}`);
-          }}
-        >
-          <input
-            className="form-control"
-            placeholder="Search by location"
-            value={location}
-            onChange={(e) => setLocation(e.target.value)}
-          />
-          <button className="btn btn-light fw-semibold">Search</button>
+  const projectsById = useMemo(() => new Map(projects.map((project) => [project.id, project])), [projects]);
+  const heroImage = projects.find((project) => project.cover_image)?.cover_image;
+  const submitSearch = (event) => {
+    event.preventDefault();
+    const query = new URLSearchParams();
+    if (search.location) query.set('location', search.location);
+    if (search.minSize) query.set('minSize', search.minSize);
+    if (search.maxPrice) query.set('maxPrice', search.maxPrice);
+    navigate(`/plots${query.toString() ? `?${query}` : ''}`);
+  };
+
+  return <>
+    <section className="luxury-hero" style={heroImage ? { backgroundImage: `url(${heroImage})` } : undefined}>
+      <div className="luxury-hero-content"><p className="eyebrow text-gold">RCPDL · Real estate developments</p><h1>Find the Perfect Plot.<br />Build Your Future.</h1><p className="hero-copy">Discover premium residential and commercial plots in strategically located developments.</p>
+        <form className="plot-search" onSubmit={submitSearch}>
+          <label><span>Location</span><input value={search.location} onChange={(e) => setSearch({ ...search, location: e.target.value })} placeholder="Search a location" /></label>
+          <label><span>Plot size</span><input type="number" min="0" value={search.minSize} onChange={(e) => setSearch({ ...search, minSize: e.target.value })} placeholder="Minimum sq ft" /></label>
+          <label><span>Budget</span><input type="number" min="0" value={search.maxPrice} onChange={(e) => setSearch({ ...search, maxPrice: e.target.value })} placeholder="Maximum price" /></label>
+          <button className="btn btn-gold" type="submit">Search plots <span aria-hidden="true">→</span></button>
         </form>
       </div>
+    </section>
 
-      <h4>Featured Projects</h4>
-      <div className="row">
-        {featured.length === 0 && <p>No featured projects yet.</p>}
-        {featured.map((p) => (
-          <div className="col-md-4 mb-3" key={p.id}>
-            <div className="card project-card h-100">
-              {p.cover_image && (
-                <img src={p.cover_image} className="card-img-top project-card-image" alt={p.name} />
-              )}
-              <div className="card-body">
-                <h5>{p.name}</h5>
-                <p>
-                  {p.location} · {p.available_plots} plots available
-                </p>
-                <Link
-                  to={`/projects/${p.slug}`}
-                  className="btn btn-outline-primary btn-sm"
-                >
-                  View
-                </Link>
-              </div>
-            </div>
-          </div>
-        ))}
+    <section className="section-space"><div className="section-heading"><div><p className="eyebrow">Handpicked opportunities</p><h2>Featured plots</h2></div><Link to="/plots" className="text-link">View all plots →</Link></div>
+      <div className="row g-4">
+        {plots.slice(0, 3).map((plot) => { const project = projectsById.get(plot.project_id); return <div className="col-md-6 col-lg-4" key={plot.id}><article className="plot-card h-100">
+          {project?.cover_image ? <img src={project.cover_image} alt={`${project.name} development`} /> : <div className="plot-card-placeholder" />}
+          <div className="plot-card-body"><div className="d-flex justify-content-between gap-2 align-items-start"><p className="eyebrow mb-1">{plot.project_name || project?.name}</p><StatusBadge status={plot.status} /></div><h3>Plot {plot.plot_number}</h3><p className="plot-location">{plot.location || project?.location}</p><div className="plot-specs"><span>{katha(plot.size_sqft)}</span><span>{plot.road_width_ft || '—'} ft road</span><span className="text-capitalize">{plot.facing} facing</span></div><div className="plot-card-footer"><strong>{price(plot.price)}</strong><Link to={`/projects/${plot.project_slug || project?.slug}`} className="text-link">Details →</Link></div></div>
+        </article></div>; })}
+        {!plots.length && <p className="text-muted">No available plots have been added yet.</p>}
       </div>
-    </>
-  );
+    </section>
+
+    <section id="locations" className="section-space pt-0"><div className="section-heading"><div><p className="eyebrow">Where we build</p><h2>Explore by location</h2></div><Link to="/projects" className="text-link">Our developments →</Link></div><div className="row g-4">
+      {projects.slice(0, 3).map((project) => <div className="col-md-4" key={project.id}><Link className="location-card" to={`/projects/${project.slug}`}>{project.cover_image ? <img src={project.cover_image} alt="" /> : <div className="plot-card-placeholder" />}<span><small>{project.available_plots} available plots</small><strong>{project.location}</strong></span></Link></div>)}
+    </div></section>
+
+    <section className="section-space pt-0"><div className="master-plan"><div><p className="eyebrow text-gold">Plan with confidence</p><h2>Every plot, clearly presented.</h2><p>Explore available inventory by development, compare plot details, and send an inquiry directly to our team.</p><Link className="btn btn-outline-light" to="/plots">Explore available plots</Link></div><div className="master-plan-grid" aria-hidden="true">{Array.from({ length: 9 }, (_, i) => <i key={i} />)}</div></div></section>
+
+    <section className="section-space pt-0"><div className="text-center mx-auto feature-intro"><p className="eyebrow">The RCPDL standard</p><h2>Built on clarity and care</h2></div><div className="row g-4 mt-1">{[['01', 'Verified Land Information', 'Clear, dependable details to help you make a confident decision.'], ['02', 'Strategic Locations', 'Thoughtfully selected developments with lasting potential.'], ['03', 'Transparent Documentation', 'A straightforward process from enquiry to ownership.'], ['04', 'Dedicated Customer Support', 'Guidance from a responsive team at every step.']].map(([number, title, description]) => <div className="col-sm-6 col-lg-3" key={number}><article className="feature-card"><span>{number}</span><h3>{title}</h3><p>{description}</p></article></div>)}</div></section>
+  </>;
 }

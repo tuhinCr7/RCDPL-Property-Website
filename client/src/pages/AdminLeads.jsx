@@ -72,7 +72,8 @@ export default function AdminLeads() {
   };
 
   return (
-    <div className="container py-4">
+    <div className="admin-shell">
+      <p className="eyebrow">Staff workspace</p>
       <h2 className="mb-3">Inquiries (Leads)</h2>
 
       {error && <div className="alert alert-danger">{error}</div>}

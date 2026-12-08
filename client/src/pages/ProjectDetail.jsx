@@ -87,7 +87,7 @@ export default function ProjectDetail() {
   if (!project) return <div className="container py-4">Loading…</div>;
 
   return (
-    <div className="container py-4">
+    <div className="detail-shell">
       <Link to="/projects" className="text-decoration-none">← All projects</Link>
 
       <div className="row g-4 mt-1">
@@ -96,8 +96,7 @@ export default function ProjectDetail() {
             <img
               src={project.cover_image}
               alt={project.name}
-              className="img-fluid rounded shadow-sm w-100"
-              style={{ maxHeight: 320, objectFit: 'cover' }}
+              className="project-hero-image"
             />
           </div>
         )}
@@ -139,7 +138,7 @@ export default function ProjectDetail() {
         </div>
       </div>
 
-      <h4 className="mt-5 mb-3">Plot Inventory ({plots.length})</h4>
+      <h4 className="mt-5 mb-3">Available inventory ({plots.length})</h4>
 
       {plots.length === 0 ? (
         <div className="alert alert-info">No plots have been added to this project yet.</div>

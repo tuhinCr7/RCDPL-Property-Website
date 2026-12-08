@@ -11,11 +11,11 @@ const COMPANY = {
 
 export default function Footer() {
   return (
-    <footer className="rc-footer mt-5 pt-5 pb-3">
+    <footer id="contact" className="rc-footer mt-5 pt-5 pb-3">
       <div className="container">
         <div className="row g-4">
           {/* Brand */}
-          <div className="col-lg-4 col-md-6">
+          <div id="about" className="col-lg-4 col-md-6">
             <img
               src={logo}
               alt="RC Property Development Ltd."

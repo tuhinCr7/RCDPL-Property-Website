@@ -19,8 +19,8 @@ export default function Register() {
   };
 
   return (
-    <div className="col-md-5 mx-auto">
-      <h3>Create Account</h3>
+    <div className="col-md-5 mx-auto auth-card">
+      <p className="eyebrow">RCPDL account</p><h3>Create Account</h3>
       {error && <div className="alert alert-danger">{error}</div>}
       <form onSubmit={submit}>
         <input className="form-control mb-3" placeholder="Username" required value={form.username} onChange={set('username')} />

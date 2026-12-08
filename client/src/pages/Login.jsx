@@ -18,8 +18,8 @@ export default function Login() {
   };
 
   return (
-    <div className="col-md-5 mx-auto">
-      <h3>Login</h3>
+    <div className="col-md-5 mx-auto auth-card">
+      <p className="eyebrow">Welcome back</p><h3>Sign in to RCPDL</h3>
       {error && <div className="alert alert-danger">{error}</div>}
       <form onSubmit={submit}>
         <input className="form-control mb-3" type="email" placeholder="Email" required
