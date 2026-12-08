@@ -14,8 +14,10 @@ import AddProject from './pages/AddProject';
 import AddPlot from './pages/AddPlot';
 import EditProject from './pages/EditProject';
 import EditPlot from './pages/EditPlot';
+import AdminLeads from './pages/AdminLeads';
 
 const MANAGERS = ['content_admin', 'sys_admin'];
+const STAFF = ['sales', 'content_admin', 'sys_admin'];
 
 function NotFound() {
   return (
@@ -57,6 +59,12 @@ export default function App() {
           />
 
           <Route path="/plots" element={<Plots />} />
+
+          <Route
+            path="/admin/leads"
+            element={<ProtectedRoute roles={STAFF}><AdminLeads /></ProtectedRoute>}
+          />
+
           <Route path="*" element={<NotFound />} />
         </Routes>
       </main>

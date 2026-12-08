@@ -4,8 +4,10 @@ import api, { errMsg } from '../api';
 import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/StatusBadge';
 import PlotStatusSelect from '../components/PlotStatusSelect';
+import InquiryForm from '../components/InquiryForm';
 
 const MANAGERS = ['content_admin', 'sys_admin'];
+const STAFF = ['sales', 'content_admin', 'sys_admin'];
 
 // Return the first non-empty value among several possible column names
 const pick = (obj, keys) => {
@@ -25,10 +27,12 @@ export default function ProjectDetail() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const isManager = !!user && MANAGERS.includes(user.role);
+  const isStaff = !!user && STAFF.includes(user.role);
 
   const [project, setProject] = useState(null);
   const [plots, setPlots] = useState([]);
   const [error, setError] = useState('');
+  const [selectedPlotId, setSelectedPlotId] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -66,6 +70,12 @@ export default function ProjectDetail() {
     }
   };
 
+  const enquire = (plot) => {
+    setSelectedPlotId(plot.id);
+    const el = document.getElementById('enquiry');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   if (error) {
     return (
       <div className="container py-4">
@@ -96,19 +106,36 @@ export default function ProjectDetail() {
           {project.location && <p className="text-muted mb-2">📍 {project.location}</p>}
           {project.description && <p>{project.description}</p>}
 
-          {isManager && (
-            <div className="mt-3">
-              <Link to={`/projects/${project.slug}/edit`} className="btn btn-outline-primary me-2">
-                Edit Project
+          <div className="mt-3 d-flex flex-wrap gap-2">
+            <button
+              className="btn btn-primary"
+              onClick={() => {
+                setSelectedPlotId('');
+                document.getElementById('enquiry')?.scrollIntoView({ behavior: 'smooth' });
+              }}
+            >
+              Request Info
+            </button>
+
+            {isStaff && (
+              <Link to="/admin/leads" className="btn btn-outline-secondary">
+                View Leads
               </Link>
-              <Link to={`/projects/${project.slug}/add-plot`} className="btn btn-primary me-2">
-                + Add Plot
-              </Link>
-              <button className="btn btn-outline-danger" onClick={deleteProject}>
-                Delete Project
-              </button>
-            </div>
-          )}
+            )}
+            {isManager && (
+              <>
+                <Link to={`/projects/${project.slug}/edit`} className="btn btn-outline-primary">
+                  Edit Project
+                </Link>
+                <Link to={`/projects/${project.slug}/add-plot`} className="btn btn-outline-primary">
+                  + Add Plot
+                </Link>
+                <button className="btn btn-outline-danger" onClick={deleteProject}>
+                  Delete Project
+                </button>
+              </>
+            )}
+          </div>
         </div>
       </div>
 
@@ -127,6 +154,7 @@ export default function ProjectDetail() {
                 <th>Price</th>
                 <th>Possession</th>
                 <th>Status</th>
+                <th></th>
                 {isManager && <th style={{ minWidth: 260 }}>Manage</th>}
               </tr>
             </thead>
@@ -134,11 +162,18 @@ export default function ProjectDetail() {
               {plots.map((p) => (
                 <tr key={p.id}>
                   <td>{pick(p, ['plot_number', 'plot_no', 'number', 'name'])}</td>
-                  <td>{pick(p, ['size', 'size_sqft', 'area', 'plot_size'])}</td>
+                  <td>{pick(p, ['size_sqft', 'size', 'area', 'plot_size'])}</td>
                   <td>{pick(p, ['facing'])}</td>
                   <td>{money(pick(p, ['price', 'total_price']))}</td>
-                  <td>{pick(p, ['possession', 'possession_status'])}</td>
+                  <td>{pick(p, ['possession_status', 'possession'])}</td>
                   <td><StatusBadge status={p.status} /></td>
+                  <td>
+                    {p.status !== 'sold' && (
+                      <button className="btn btn-sm btn-outline-success" onClick={() => enquire(p)}>
+                        Enquire
+                      </button>
+                    )}
+                  </td>
                   {isManager && (
                     <td>
                       <div className="d-flex gap-2 align-items-center">
@@ -161,6 +196,16 @@ export default function ProjectDetail() {
           </table>
         </div>
       )}
+
+      <div id="enquiry" className="card shadow-sm mt-5">
+        <div className="card-body">
+          <h4 className="mb-1">Request Information</h4>
+          <p className="text-muted">
+            Interested in {project.name}? Leave your details and our team will contact you.
+          </p>
+          <InquiryForm project={project} plots={plots} selectedPlotId={selectedPlotId} />
+        </div>
+      </div>
     </div>
   );
 }

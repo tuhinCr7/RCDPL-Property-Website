@@ -10,6 +10,7 @@ import authRoutes from './routes/auth.js';
 import projectRoutes from './routes/projects.js';
 import plotRoutes from './routes/plots.js';
 import manageRoutes from './routes/manage.js';
+import leadRoutes from './routes/leads.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const uploadDir = path.join(__dirname, 'uploads');
@@ -32,6 +33,7 @@ app.get('/api/health', (req, res) => res.json({ ok: true }));
 app.use('/api/auth', authRoutes);
 app.use('/api/projects', projectRoutes);
 app.use('/api/plots', plotRoutes);
+app.use('/api/leads', leadRoutes);
 app.use('/api', manageRoutes); // edit project / edit plot / plot status
 
 // Unknown API route
