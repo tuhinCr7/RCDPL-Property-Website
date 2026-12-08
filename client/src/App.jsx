@@ -34,7 +34,8 @@ export default function App() {
     <>
       <Navbar />
       <main className="flex-grow-1">
-        <Routes>
+        <div className="container py-4">
+          <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
@@ -66,7 +67,8 @@ export default function App() {
           />
 
           <Route path="*" element={<NotFound />} />
-        </Routes>
+          </Routes>
+        </div>
       </main>
       <Footer />
     </>

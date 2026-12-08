@@ -40,9 +40,9 @@ export default function Home() {
         {featured.length === 0 && <p>No featured projects yet.</p>}
         {featured.map((p) => (
           <div className="col-md-4 mb-3" key={p.id}>
-            <div className="card h-100">
+            <div className="card project-card h-100">
               {p.cover_image && (
-                <img src={p.cover_image} className="card-img-top" alt={p.name} />
+                <img src={p.cover_image} className="card-img-top project-card-image" alt={p.name} />
               )}
               <div className="card-body">
                 <h5>{p.name}</h5>
