@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { assetUrl } from '../api';
 
 const HIDDEN = ['id', 'slug', 'created_at', 'updated_at', 'project_id', 'cover_image'];
 const LONG_TEXT = ['description', 'overview', 'address', 'about', 'notes', 'nearby'];
@@ -94,7 +95,7 @@ export default function AutoForm({ initial, withImage, currentImage, submitLabel
           <label className="form-label">Cover image (leave empty to keep current)</label>
           {currentImage && (
             <div className="mb-2">
-              <img src={currentImage} alt="current cover" style={{ maxHeight: 120, borderRadius: 8 }} />
+              <img src={assetUrl(currentImage)} alt="current cover" style={{ maxHeight: 120, borderRadius: 8 }} />
             </div>
           )}
           <input

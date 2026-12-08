@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import api, { errMsg } from '../api';
+import api, { assetUrl, errMsg } from '../api';
 import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/StatusBadge';
 import PlotStatusSelect from '../components/PlotStatusSelect';
@@ -94,7 +94,7 @@ export default function ProjectDetail() {
         {project.cover_image && (
           <div className="col-md-5">
             <img
-              src={project.cover_image}
+              src={assetUrl(project.cover_image)}
               alt={project.name}
               className="project-hero-image"
             />

@@ -2,9 +2,9 @@ import express from 'express';
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
-import { fileURLToPath } from 'url';
 import * as dbmod from '../db.js';
 import * as authmod from '../middleware/auth.js';
+import uploadDir from '../uploadDir.js';
 
 // Works whether db.js exports the pool as default, as `pool`, or as `query`
 const pool = dbmod.default ?? dbmod.pool ?? (dbmod.query ? { query: dbmod.query } : undefined);
@@ -17,10 +17,6 @@ const authenticate = authmod.authenticate ?? authmod.default;
 if (typeof authenticate !== 'function') {
   throw new Error('manage.js: could not find `authenticate` in server/middleware/auth.js');
 }
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const uploadDir = path.resolve(__dirname, '../uploads');
-fs.mkdirSync(uploadDir, { recursive: true });
 
 const MANAGERS = ['content_admin', 'sys_admin'];
 const STATUSES = ['available', 'booked', 'sold'];

@@ -2,10 +2,10 @@ import express from 'express';
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
-import { fileURLToPath } from 'url';
 import * as dbmod from '../db.js';
 import * as authmod from '../middleware/auth.js';
 import * as utils from '../utils.js';
+import uploadDir from '../uploadDir.js';
 
 const pool = dbmod.default ?? dbmod.pool ?? (dbmod.query ? { query: dbmod.query } : undefined);
 if (!pool || typeof pool.query !== 'function') {
@@ -25,10 +25,6 @@ const slugify =
       .trim()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, ''));
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const uploadDir = path.resolve(__dirname, '../uploads');
-fs.mkdirSync(uploadDir, { recursive: true });
 
 const MANAGERS = ['content_admin', 'sys_admin'];
 const router = express.Router();

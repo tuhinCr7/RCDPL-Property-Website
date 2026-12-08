@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import api from '../api';
+import api, { assetUrl } from '../api';
 
 export default function Projects() {
   const [projects, setProjects] = useState([]);
@@ -18,7 +18,7 @@ export default function Projects() {
         {projects.map((p) => (
           <div className="col-md-4 mb-3" key={p.id}>
             <div className="card project-card h-100">
-              {p.cover_image && <img src={p.cover_image} className="card-img-top project-card-image" alt={p.name} />}
+              {p.cover_image && <img src={assetUrl(p.cover_image)} className="card-img-top project-card-image" alt={p.name} />}
               <div className="card-body">
                 <p className="eyebrow mb-2">{p.location}</p>
                 <h5>{p.name}</h5>

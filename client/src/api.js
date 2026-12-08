@@ -1,6 +1,14 @@
 import axios from 'axios';
 
-const api = axios.create({ baseURL: '/api' });
+const apiBaseUrl = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
+const assetBaseUrl = apiBaseUrl.endsWith('/api') ? apiBaseUrl.slice(0, -4) : apiBaseUrl;
+
+const api = axios.create({ baseURL: apiBaseUrl });
+
+export const assetUrl = (value) => {
+  if (!value || /^(https?:|data:|blob:)/i.test(value)) return value;
+  return `${assetBaseUrl}${value.startsWith('/') ? value : `/${value}`}`;
+};
 
 api.interceptors.request.use((cfg) => {
   const token = localStorage.getItem('token');

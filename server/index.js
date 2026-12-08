@@ -2,19 +2,13 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import path from 'path';
-import fs from 'fs';
-import { fileURLToPath } from 'url';
+import uploadDir from './uploadDir.js';
 
 import authRoutes from './routes/auth.js';
 import projectRoutes from './routes/projects.js';
 import plotRoutes from './routes/plots.js';
 import manageRoutes from './routes/manage.js';
 import leadRoutes from './routes/leads.js';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const uploadDir = path.join(__dirname, 'uploads');
-if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
 
 const app = express();
 const PORT = process.env.PORT || 5001;
