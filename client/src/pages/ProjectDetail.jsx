@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { ArrowLeft, ArrowUpRight, Building2, MapPin, Ruler, Send } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import api, { assetUrl, errMsg } from '../api';
 import { useAuth } from '../context/AuthContext';
@@ -8,19 +9,8 @@ import InquiryForm from '../components/InquiryForm';
 
 const MANAGERS = ['content_admin', 'sys_admin'];
 const STAFF = ['sales', 'content_admin', 'sys_admin'];
-
-// Return the first non-empty value among several possible column names
-const pick = (obj, keys) => {
-  for (const k of keys) {
-    if (obj[k] !== undefined && obj[k] !== null && obj[k] !== '') return obj[k];
-  }
-  return '—';
-};
-
-const money = (v) => {
-  const n = Number(v);
-  return Number.isFinite(n) ? '৳ ' + n.toLocaleString() : '—';
-};
+const pick = (obj, keys) => keys.map((key) => obj[key]).find((value) => value !== undefined && value !== null && value !== '') ?? '—';
+const money = (value) => Number.isFinite(Number(value)) ? `৳ ${Number(value).toLocaleString()}` : '—';
 
 export default function ProjectDetail() {
   const { slug } = useParams();
@@ -28,183 +18,25 @@ export default function ProjectDetail() {
   const { user } = useAuth();
   const isManager = !!user && MANAGERS.includes(user.role);
   const isStaff = !!user && STAFF.includes(user.role);
-
   const [project, setProject] = useState(null);
   const [plots, setPlots] = useState([]);
   const [error, setError] = useState('');
   const [selectedPlotId, setSelectedPlotId] = useState('');
+  const load = useCallback(async () => { try { const { data } = await api.get(`/projects/${slug}`); const item = data.project ?? data; setProject(item); setPlots(data.plots ?? item.plots ?? []); setError(''); } catch (err) { setError(errMsg(err)); } }, [slug]);
+  useEffect(() => { load(); }, [load]);
+  const enquire = (plot) => { setSelectedPlotId(plot.id); document.getElementById('enquiry')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  const deleteProject = async () => { if (!window.confirm('Delete this project and ALL its plots? This cannot be undone.')) return; try { await api.delete(`/projects/${slug}`); navigate('/projects'); } catch (err) { alert(errMsg(err)); } };
+  const deletePlot = async (plot) => { if (!window.confirm('Delete this plot?')) return; try { await api.delete(`/projects/${slug}/plots/${plot.id}`); load(); } catch (err) { alert(errMsg(err)); } };
 
-  const load = useCallback(async () => {
-    try {
-      const { data } = await api.get(`/projects/${slug}`);
-      const proj = data.project ?? data;
-      setProject(proj);
-      setPlots(data.plots ?? proj.plots ?? []);
-      setError('');
-    } catch (e) {
-      setError(errMsg(e));
-    }
-  }, [slug]);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const deleteProject = async () => {
-    if (!window.confirm('Delete this project and ALL its plots? This cannot be undone.')) return;
-    try {
-      await api.delete(`/projects/${slug}`);
-      navigate('/projects');
-    } catch (e) {
-      alert(errMsg(e));
-    }
-  };
-
-  const deletePlot = async (plot) => {
-    if (!window.confirm('Delete this plot?')) return;
-    try {
-      await api.delete(`/projects/${slug}/plots/${plot.id}`);
-      load();
-    } catch (e) {
-      alert(errMsg(e));
-    }
-  };
-
-  const enquire = (plot) => {
-    setSelectedPlotId(plot.id);
-    const el = document.getElementById('enquiry');
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
-
-  if (error) {
-    return (
-      <div className="container py-4">
-        <div className="alert alert-danger">{error}</div>
-        <Link to="/projects" className="btn btn-outline-secondary">Back to projects</Link>
-      </div>
-    );
-  }
+  if (error) return <div className="container py-4"><div className="alert alert-danger">{error}</div><Link to="/projects" className="btn btn-outline-secondary">Back to projects</Link></div>;
   if (!project) return <div className="container py-4">Loading…</div>;
+  const requestInfo = () => { setSelectedPlotId(''); document.getElementById('enquiry')?.scrollIntoView({ behavior: 'smooth' }); };
 
-  return (
-    <div className="detail-shell">
-      <Link to="/projects" className="text-decoration-none">← All projects</Link>
-
-      <div className="row g-4 mt-1">
-        {project.cover_image && (
-          <div className="col-md-5">
-            <img
-              src={assetUrl(project.cover_image)}
-              alt={project.name}
-              className="project-hero-image"
-            />
-          </div>
-        )}
-        <div className={project.cover_image ? 'col-md-7' : 'col-12'}>
-          <h2 className="mb-1">{project.name}</h2>
-          {project.location && <p className="text-muted mb-2">📍 {project.location}</p>}
-          {project.description && <p>{project.description}</p>}
-
-          <div className="mt-3 d-flex flex-wrap gap-2">
-            <button
-              className="btn btn-primary"
-              onClick={() => {
-                setSelectedPlotId('');
-                document.getElementById('enquiry')?.scrollIntoView({ behavior: 'smooth' });
-              }}
-            >
-              Request Info
-            </button>
-
-            {isStaff && (
-              <Link to="/admin/leads" className="btn btn-outline-secondary">
-                View Leads
-              </Link>
-            )}
-            {isManager && (
-              <>
-                <Link to={`/projects/${project.slug}/edit`} className="btn btn-outline-primary">
-                  Edit Project
-                </Link>
-                <Link to={`/projects/${project.slug}/add-plot`} className="btn btn-outline-primary">
-                  + Add Plot
-                </Link>
-                <button className="btn btn-outline-danger" onClick={deleteProject}>
-                  Delete Project
-                </button>
-              </>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <h4 className="mt-5 mb-3">Available inventory ({plots.length})</h4>
-
-      {plots.length === 0 ? (
-        <div className="alert alert-info">No plots have been added to this project yet.</div>
-      ) : (
-        <div className="table-responsive">
-          <table className="table table-hover align-middle">
-            <thead className="table-light">
-              <tr>
-                <th>Plot</th>
-                <th>Size</th>
-                <th>Facing</th>
-                <th>Price</th>
-                <th>Possession</th>
-                <th>Status</th>
-                <th></th>
-                {isManager && <th style={{ minWidth: 260 }}>Manage</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {plots.map((p) => (
-                <tr key={p.id}>
-                  <td>{pick(p, ['plot_number', 'plot_no', 'number', 'name'])}</td>
-                  <td>{pick(p, ['size_sqft', 'size', 'area', 'plot_size'])}</td>
-                  <td>{pick(p, ['facing'])}</td>
-                  <td>{money(pick(p, ['price', 'total_price']))}</td>
-                  <td>{pick(p, ['possession_status', 'possession'])}</td>
-                  <td><StatusBadge status={p.status} /></td>
-                  <td>
-                    {p.status !== 'sold' && (
-                      <button className="btn btn-sm btn-outline-success" onClick={() => enquire(p)}>
-                        Enquire
-                      </button>
-                    )}
-                  </td>
-                  {isManager && (
-                    <td>
-                      <div className="d-flex gap-2 align-items-center">
-                        <PlotStatusSelect plot={p} onChanged={load} />
-                        <Link
-                          to={`/projects/${project.slug}/plots/${p.id}/edit`}
-                          className="btn btn-sm btn-outline-primary"
-                        >
-                          Edit
-                        </Link>
-                        <button className="btn btn-sm btn-outline-danger" onClick={() => deletePlot(p)}>
-                          Delete
-                        </button>
-                      </div>
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      <div id="enquiry" className="card shadow-sm mt-5">
-        <div className="card-body">
-          <h4 className="mb-1">Request Information</h4>
-          <p className="text-muted">
-            Interested in {project.name}? Leave your details and our team will contact you.
-          </p>
-          <InquiryForm project={project} plots={plots} selectedPlotId={selectedPlotId} />
-        </div>
-      </div>
-    </div>
-  );
+  return <section className="project-detail-page">
+    <Link to="/projects" className="project-back"><ArrowLeft size={16} /> All developments</Link>
+    <header className="project-showcase"><div className="project-showcase-image">{project.cover_image ? <img src={assetUrl(project.cover_image)} alt={project.name} /> : <div className="catalog-placeholder" />}<div /><span>{project.development_status === 'ongoing' ? 'Active development' : project.development_status}</span></div><div className="project-showcase-copy"><p className="catalog-kicker">{project.developer_name || 'RCPDL'} · Project profile</p><h1>{project.name}</h1>{project.location && <p className="project-showcase-location"><MapPin size={17} /> {project.location}</p>}<p className="project-description">{project.description || 'A thoughtfully planned development designed for enduring value.'}</p><div className="project-actions"><button className="project-inquiry" onClick={requestInfo}>Request information <Send size={16} /></button><a href="#inventory" className="project-secondary">View inventory <ArrowUpRight size={16} /></a></div>{isStaff && <Link to="/admin/leads" className="project-admin-link">View leads</Link>}{isManager && <div className="project-admin-actions"><Link to={`/projects/${project.slug}/edit`}>Edit project</Link><Link to={`/projects/${project.slug}/add-plot`}>Add plot</Link><button onClick={deleteProject}>Delete project</button></div>}</div></header>
+    <div className="project-facts"><div><MapPin size={18} /><span>Location</span><strong>{project.location || 'On request'}</strong></div><div><Building2 size={18} /><span>Development</span><strong className="text-capitalize">{project.development_status || 'Active'}</strong></div><div><Ruler size={18} /><span>Land area</span><strong>{Number(project.total_area_acres) > 0 ? `${project.total_area_acres} acres` : 'Details on request'}</strong></div></div>
+    <section id="inventory" className="project-inventory"><div className="project-section-heading"><div><p className="catalog-kicker">Project availability</p><h2>Available inventory <small>({plots.length})</small></h2></div><p>Review current plot availability and send an enquiry directly to our sales team.</p></div>{plots.length === 0 ? <div className="project-empty">Inventory details are currently being prepared. Contact our team for the latest availability.</div> : <div className="table-responsive project-table-wrap"><table className="table table-hover align-middle"><thead><tr><th>Plot</th><th>Size</th><th>Facing</th><th>Price</th><th>Possession</th><th>Status</th><th></th>{isManager && <th>Manage</th>}</tr></thead><tbody>{plots.map((plot) => <tr key={plot.id}><td>{pick(plot, ['plot_number', 'plot_no', 'number', 'name'])}</td><td>{pick(plot, ['size_sqft', 'size', 'area', 'plot_size'])}</td><td className="text-capitalize">{pick(plot, ['facing'])}</td><td>{money(pick(plot, ['price', 'total_price']))}</td><td>{pick(plot, ['possession_status', 'possession'])}</td><td><StatusBadge status={plot.status} /></td><td>{plot.status !== 'sold' && <button className="btn btn-sm btn-outline-success" onClick={() => enquire(plot)}>Enquire</button>}</td>{isManager && <td><div className="d-flex gap-2 align-items-center"><PlotStatusSelect plot={plot} onChanged={load} /><Link to={`/projects/${project.slug}/plots/${plot.id}/edit`} className="btn btn-sm btn-outline-primary">Edit</Link><button className="btn btn-sm btn-outline-danger" onClick={() => deletePlot(plot)}>Delete</button></div></td>}</tr>)}</tbody></table></div>}</section>
+    <div id="enquiry" className="project-enquiry"><p className="catalog-kicker">Speak with our team</p><h2>Request information</h2><p>Interested in {project.name}? Leave your details and our team will contact you.</p><InquiryForm project={project} plots={plots} selectedPlotId={selectedPlotId} /></div>
+  </section>;
 }

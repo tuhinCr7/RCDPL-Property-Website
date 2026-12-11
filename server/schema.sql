@@ -16,7 +16,7 @@ CREATE TABLE projects (
   location VARCHAR(200) NOT NULL,
   developer_name VARCHAR(150) DEFAULT 'RCPDL',
   description TEXT DEFAULT '',
-  total_area_acres NUMERIC(8,2) NOT NULL,
+  total_area_acres NUMERIC(8,2),
   development_status VARCHAR(20) NOT NULL DEFAULT 'ongoing'
     CHECK (development_status IN ('upcoming','ongoing','completed')),
   cover_image TEXT,

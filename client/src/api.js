@@ -7,6 +7,7 @@ const api = axios.create({ baseURL: apiBaseUrl });
 
 export const assetUrl = (value) => {
   if (!value || /^(https?:|data:|blob:)/i.test(value)) return value;
+  if (value.startsWith('/project-images/')) return value;
   return `${assetBaseUrl}${value.startsWith('/') ? value : `/${value}`}`;
 };
 

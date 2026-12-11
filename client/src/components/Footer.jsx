@@ -1,13 +1,10 @@
 import { Link } from 'react-router-dom';
 import logo from '../assets/RCPDL.png';
 
-// TODO: replace with your real company details
-const COMPANY = {
-  address: 'Your office address, City, Country',
-  phone: '+880 1XXX-XXXXXX',
-  email: 'info@rcpdl.com',
-  hours: 'Sat – Thu: 9:00 AM – 6:00 PM',
-};
+const OFFICES = [
+  { name: 'Corporate Office', address: 'House# 05, Flat# C-4 & C-5, Road# 21, Gulshan-1, Dhaka-1212, Bangladesh', phone: '+88-02-226600699', email: 'realcapita89@gmail.com' },
+  { name: 'Sales Office', address: 'Level-19, Nafi Tower, 53, Gulshan-Avenue, Gulshan-1, Dhaka-1212, Bangladesh', phone: '+88-02-8833232', email: 'realcapita54@gmail.com' },
+];
 
 export default function Footer() {
   return (
@@ -22,10 +19,7 @@ export default function Footer() {
               style={{ height: 40, width: 'auto' }}
               className="mb-3"
             />
-            <p className="text-muted mb-0">
-              Trusted plots and projects from RC Property Development Ltd.
-              Find, compare and book your perfect plot with confidence.
-            </p>
+            <p className="text-muted mb-0">Land RPCDL is a notable enterprise project under Real Capita Group, focused on location strength, planning quality, and long-term development value.</p>
           </div>
 
           {/* Explore */}
@@ -49,24 +43,17 @@ export default function Footer() {
 
           {/* Contact */}
           <div className="col-lg-4 col-md-6">
-            <h6 className="rc-footer-title">Contact Us</h6>
-            <ul className="list-unstyled mb-0 text-muted">
-              <li className="mb-2">📍 {COMPANY.address}</li>
-              <li className="mb-2">
-                📞 <a href={`tel:${COMPANY.phone.replace(/[^+\d]/g, '')}`} className="rc-footer-link">{COMPANY.phone}</a>
-              </li>
-              <li className="mb-2">
-                ✉️ <a href={`mailto:${COMPANY.email}`} className="rc-footer-link">{COMPANY.email}</a>
-              </li>
-              <li>🕘 {COMPANY.hours}</li>
-            </ul>
+            <h6 className="rc-footer-title">Contact Information</h6>
+            <div className="text-muted rc-footer-offices">
+              {OFFICES.map((office) => <div key={office.name}><strong>{office.name}</strong><p>📍 {office.address}</p><p>📞 <a href={`tel:${office.phone.replace(/[^+\d]/g, '')}`} className="rc-footer-link">{office.phone}</a></p><p>✉️ <a href={`mailto:${office.email}`} className="rc-footer-link">{office.email}</a></p></div>)}
+            </div>
           </div>
         </div>
 
         <hr className="mt-4" />
         <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
           <small className="text-muted">
-            © {new Date().getFullYear()} RC Property Development Ltd. All rights reserved.
+            © {new Date().getFullYear()} Real Capita Group. All rights reserved.
           </small>
           {/* Add Privacy Policy / Terms links here once those pages exist (PG-14, PG-15) */}
         </div>
