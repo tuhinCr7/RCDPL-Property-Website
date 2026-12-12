@@ -32,7 +32,7 @@ export default function AddProject() {
       <form onSubmit={submit}>
         <input className="form-control mb-3" placeholder="Project name" required value={form.name} onChange={set('name')} />
         <input className="form-control mb-3" placeholder="Location" required value={form.location} onChange={set('location')} />
-        <input className="form-control mb-3" placeholder="Developer name" value={form.developer_name} onChange={set('developer_name')} />
+        {/* <input className="form-control mb-3" placeholder="Developer name" value={form.developer_name} onChange={set('developer_name')} /> */}
         <textarea className="form-control mb-3" rows="3" placeholder="Description" value={form.description} onChange={set('description')} />
         <input className="form-control mb-3" type="number" step="0.01" placeholder="Total area (acres)" required value={form.total_area_acres} onChange={set('total_area_acres')} />
         <select className="form-select mb-3" value={form.development_status} onChange={set('development_status')}>
