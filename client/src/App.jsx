@@ -19,6 +19,7 @@ import AdminDashboard from './pages/AdminDashboard';
 import AdminPlots from './pages/AdminPlots';
 import AdminProjects from './pages/AdminProjects';
 import AdminLayout from './components/AdminLayout';
+import WebsiteTranslator from './components/WebsiteTranslator';
 
 const MANAGERS = ['content_admin', 'sys_admin'];
 const STAFF = ['sales', 'content_admin', 'sys_admin'];
@@ -38,6 +39,7 @@ export default function App() {
   const isAdminRoute = location.pathname.startsWith('/admin');
   return (
     <>
+      <WebsiteTranslator />
       {!isAdminRoute && <Navbar />}
       {isAdminRoute ? (
         <Routes>

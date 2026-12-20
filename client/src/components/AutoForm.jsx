@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { assetUrl } from '../api';
+import { prepareImageUpload, prepareImageUploads } from '../utils/imageUpload';
 
 const HIDDEN = ['id', 'slug', 'created_at', 'updated_at', 'project_id', 'cover_image'];
 const LONG_TEXT = ['description', 'overview', 'address', 'about', 'notes', 'nearby'];
@@ -8,9 +9,11 @@ const STATUSES = ['available', 'booked', 'sold'];
 
 const label = (k) => k.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
 
-export default function AutoForm({ initial, withImage, currentImage, submitLabel, cancelTo, onSubmit, saving }) {
+export default function AutoForm({ initial, withImage, currentImage, withGallery, galleryImages = [], galleryLabel = 'Gallery images', submitLabel, cancelTo, onSubmit, saving }) {
   const [values, setValues] = useState({});
   const [file, setFile] = useState(null);
+  const [galleryFiles, setGalleryFiles] = useState([]);
+  const [uploadError, setUploadError] = useState('');
 
   useEffect(() => {
     const v = {};
@@ -26,11 +29,12 @@ export default function AutoForm({ initial, withImage, currentImage, submitLabel
 
   const submit = (e) => {
     e.preventDefault();
-    onSubmit(values, file);
+    onSubmit(values, file, galleryFiles);
   };
 
   return (
     <form onSubmit={submit}>
+      {uploadError && <div className="alert alert-danger">{uploadError}</div>}
       {Object.entries(values).map(([k, val]) => {
         const original = initial[k];
 
@@ -102,8 +106,37 @@ export default function AutoForm({ initial, withImage, currentImage, submitLabel
             type="file"
             accept="image/*"
             className="form-control"
-            onChange={(e) => setFile(e.target.files[0] || null)}
+            onChange={async (e) => {
+              try {
+                setUploadError('');
+                setFile(e.target.files[0] ? await prepareImageUpload(e.target.files[0]) : null);
+              } catch (err) {
+                setUploadError(err.message);
+              }
+            }}
           />
+        </div>
+      )}
+
+      {withGallery && (
+        <div className="mb-3">
+          <label className="form-label">{galleryLabel}</label>
+          {galleryImages.length > 0 && (
+            <div className="d-flex flex-wrap gap-2 mb-2">
+              {galleryImages.map((image) => (
+                <img key={image.id} src={assetUrl(image.image_path)} alt={galleryLabel} style={{ height: 72, width: 96, objectFit: 'cover', borderRadius: 8 }} />
+              ))}
+            </div>
+          )}
+          <input type="file" accept="image/*" multiple className="form-control" onChange={async (e) => {
+            try {
+              setUploadError('');
+              setGalleryFiles(await prepareImageUploads(e.target.files));
+            } catch (err) {
+              setUploadError(err.message);
+            }
+          }} />
+          <small className="text-muted">Select additional images to upload.</small>
         </div>
       )}
 

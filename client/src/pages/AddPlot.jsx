@@ -1,30 +1,55 @@
-import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import api, { errMsg } from '../api';
+import { prepareImageUploads } from '../utils/imageUpload';
 
 export default function AddPlot() {
   const { slug } = useParams();
   const navigate = useNavigate();
+  const [project, setProject] = useState(null);
   const [form, setForm] = useState({
     plot_number: '', block: '', size_sqft: '', price: '', facing: 'north',
     is_corner: false, road_width_ft: 30, possession_status: 'ready', status: 'available',
   });
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [images, setImages] = useState([]);
+
+  useEffect(() => {
+    api
+      .get(`/projects/${slug}`)
+      .then(({ data }) => setProject(data.project ?? data))
+      .catch((err) => setError(errMsg(err)));
+  }, [slug]);
 
   const set = (k) => (e) =>
     setForm({ ...form, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
 
   const submit = async (e) => {
     e.preventDefault();
+    setSaving(true);
+    setError('');
     try {
-      await api.post(`/projects/${slug}/plots`, form);
+      const data = new FormData();
+      Object.entries(form).forEach(([key, value]) => data.append(key, value));
+      images.forEach((file) => data.append('images', file));
+      await api.post(`/projects/${slug}/plots`, data);
       navigate(`/projects/${slug}`);
-    } catch (err) { setError(errMsg(err)); }
+    } catch (err) {
+      setError(errMsg(err));
+      setSaving(false);
+    }
   };
 
   return (
     <div className="col-md-6 mx-auto">
-      <h3>Add Plot</h3>
+      <p className="text-muted mb-1">Project inventory</p>
+      <h3>Add Plot{project ? ` to ${project.name}` : ''}</h3>
+      {project && (
+        <p className="text-muted">
+          This plot will be added only to <strong>{project.name}</strong>.
+        </p>
+      )}
       {error && <div className="alert alert-danger">{error}</div>}
       <form onSubmit={submit}>
         <input className="form-control mb-3" placeholder="Plot number" required value={form.plot_number} onChange={set('plot_number')} />
@@ -48,7 +73,27 @@ export default function AddPlot() {
           <input type="checkbox" className="form-check-input" id="corner" checked={form.is_corner} onChange={set('is_corner')} />
           <label htmlFor="corner" className="form-check-label">Corner plot</label>
         </div>
-        <button className="btn btn-primary">Save Plot</button>
+        <label className="form-label">Plot images</label>
+        <input
+          type="file"
+          accept="image/*"
+          multiple
+          className="form-control mb-3"
+          onChange={async (e) => {
+            try {
+              setImages(await prepareImageUploads(e.target.files));
+            } catch (err) {
+              setError(err.message);
+            }
+          }}
+        />
+        <small className="text-muted d-block mb-3">You can select up to 10 images.</small>
+        <button className="btn btn-primary me-2" disabled={saving}>
+          {saving ? 'Saving…' : 'Save Plot'}
+        </button>
+        <Link to={`/projects/${slug}`} className="btn btn-outline-secondary">
+          Cancel
+        </Link>
       </form>
     </div>
   );

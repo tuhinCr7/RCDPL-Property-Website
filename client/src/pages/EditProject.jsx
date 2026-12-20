@@ -17,13 +17,14 @@ export default function EditProject() {
       .catch((e) => setError(errMsg(e)));
   }, [slug]);
 
-  const save = async (values, file) => {
+  const save = async (values, file, galleryFiles) => {
     setSaving(true);
     setError('');
     try {
       const fd = new FormData();
       Object.entries(values).forEach(([k, v]) => fd.append(k, String(v)));
       if (file) fd.append('cover_image', file);
+      galleryFiles.forEach((galleryFile) => fd.append('gallery_images', galleryFile));
       await api.put(`/projects/${slug}`, fd);
       navigate(`/projects/${slug}`);
     } catch (e) {
@@ -42,6 +43,9 @@ export default function EditProject() {
           initial={project}
           withImage
           currentImage={project.cover_image}
+          withGallery
+          galleryImages={project.images || []}
+          galleryLabel="Project gallery images"
           submitLabel="Save changes"
           cancelTo={`/projects/${slug}`}
           onSubmit={save}

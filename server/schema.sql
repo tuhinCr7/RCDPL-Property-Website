@@ -5,7 +5,7 @@ CREATE TABLE users (
   phone VARCHAR(20),
   password_hash TEXT NOT NULL,
   role VARCHAR(20) NOT NULL DEFAULT 'customer'
-    CHECK (role IN ('customer','sales','content_admin','sys_admin')),
+    CHECK (role IN ('customer','sales','content_admin','sys_admin','super_admin')),
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -20,6 +20,8 @@ CREATE TABLE projects (
   development_status VARCHAR(20) NOT NULL DEFAULT 'ongoing'
     CHECK (development_status IN ('upcoming','ongoing','completed')),
   cover_image TEXT,
+  approval_status VARCHAR(20) NOT NULL DEFAULT 'published'
+    CHECK (approval_status IN ('pending','published')),
   is_featured BOOLEAN DEFAULT FALSE,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -38,12 +40,35 @@ CREATE TABLE plots (
     CHECK (possession_status IN ('ready','soon','under_dev')),
   status VARCHAR(20) DEFAULT 'available'
     CHECK (status IN ('available','booked','sold')),
+  approval_status VARCHAR(20) NOT NULL DEFAULT 'published'
+    CHECK (approval_status IN ('pending','published')),
   created_at TIMESTAMPTZ DEFAULT NOW(),
   UNIQUE (project_id, plot_number)
 );
 
 CREATE INDEX idx_plots_project ON plots(project_id);
 CREATE INDEX idx_plots_price ON plots(price);
+
+CREATE TABLE project_images (
+  id SERIAL PRIMARY KEY,
+  project_id INT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  image_path TEXT NOT NULL,
+  approval_status VARCHAR(20) NOT NULL DEFAULT 'published'
+    CHECK (approval_status IN ('pending','published')),
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE plot_images (
+  id SERIAL PRIMARY KEY,
+  plot_id INT NOT NULL REFERENCES plots(id) ON DELETE CASCADE,
+  image_path TEXT NOT NULL,
+  approval_status VARCHAR(20) NOT NULL DEFAULT 'published'
+    CHECK (approval_status IN ('pending','published')),
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX idx_project_images_project ON project_images(project_id);
+CREATE INDEX idx_plot_images_plot ON plot_images(plot_id);
 
 CREATE TABLE IF NOT EXISTS leads (
   id SERIAL PRIMARY KEY,

@@ -94,7 +94,10 @@ router.get('/', async (req, res) => {
   try {
     const cols = await getColumns('projects');
     const where = [];
-    if (req.query.featured === 'true' && cols.includes('featured')) where.push('p.featured = true');
+    if (req.query.featured === 'true') {
+      if (cols.includes('is_featured')) where.push('p.is_featured = true');
+      else if (cols.includes('featured')) where.push('p.featured = true');
+    }
 
     const sql = `
       SELECT p.*,
@@ -117,8 +120,27 @@ router.get('/:slug', async (req, res) => {
     const project = found.rows[0];
     if (!project) return fail(res, 404, 'Project not found');
 
-    const plots = await pool.query('SELECT * FROM plots WHERE project_id = $1 ORDER BY id', [project.id]);
-    res.json({ ...project, plots: plots.rows });
+    const [plots, projectImages, plotImages] = await Promise.all([
+      pool.query('SELECT * FROM plots WHERE project_id = $1 ORDER BY id', [project.id]),
+      pool.query('SELECT * FROM project_images WHERE project_id = $1 ORDER BY id', [project.id]),
+      pool.query(
+        `SELECT pi.* FROM plot_images pi
+         JOIN plots pl ON pl.id = pi.plot_id
+         WHERE pl.project_id = $1 ORDER BY pi.id`,
+        [project.id]
+      ),
+    ]);
+    const imagesByPlot = new Map();
+    for (const image of plotImages.rows) {
+      const images = imagesByPlot.get(image.plot_id) || [];
+      images.push(image);
+      imagesByPlot.set(image.plot_id, images);
+    }
+    res.json({
+      ...project,
+      images: projectImages.rows,
+      plots: plots.rows.map((plot) => ({ ...plot, images: imagesByPlot.get(plot.id) || [] })),
+    });
   } catch (err) {
     handleDbError(res, err);
   }
@@ -127,11 +149,19 @@ router.get('/:slug', async (req, res) => {
 /* ---------- MANAGERS ---------- */
 
 // Create project (multipart, optional file field `cover_image`)
-router.post('/', authenticate, managersOnly, upload.single('cover_image'), async (req, res) => {
+router.post(
+  '/',
+  authenticate,
+  managersOnly,
+  upload.fields([{ name: 'cover_image', maxCount: 1 }, { name: 'gallery_images', maxCount: 12 }]),
+  async (req, res) => {
   try {
+    const coverImage = req.files?.cover_image?.[0];
+    const galleryImages = req.files?.gallery_images || [];
     const name = (req.body.name || '').trim();
     if (!name) {
-      if (req.file) removeFile('/uploads/' + req.file.filename);
+      if (coverImage) removeFile('/uploads/' + coverImage.filename);
+      galleryImages.forEach((file) => removeFile('/uploads/' + file.filename));
       return fail(res, 400, 'Project name is required');
     }
 
@@ -152,19 +182,24 @@ router.post('/', authenticate, managersOnly, upload.single('cover_image'), async
       if (req.body[c] !== undefined) data[c] = req.body[c] === '' ? null : req.body[c];
     }
     data.slug = slug;
-    if (req.file && cols.includes('cover_image')) data.cover_image = '/uploads/' + req.file.filename;
+    if (coverImage && cols.includes('cover_image')) data.cover_image = '/uploads/' + coverImage.filename;
     if (cols.includes('created_by') && req.user.id) data.created_by = req.user.id;
 
     const project = await insertRow('projects', data);
+    for (const file of galleryImages) {
+      await insertRow('project_images', { project_id: project.id, image_path: '/uploads/' + file.filename });
+    }
     res.status(201).json(project);
   } catch (err) {
-    if (req.file) removeFile('/uploads/' + req.file.filename);
+    const uploaded = Object.values(req.files || {}).flat();
+    uploaded.forEach((file) => removeFile('/uploads/' + file.filename));
     handleDbError(res, err);
   }
-});
+  }
+);
 
 // Add a plot to a project
-router.post('/:slug/plots', authenticate, managersOnly, async (req, res) => {
+router.post('/:slug/plots', authenticate, managersOnly, upload.array('images', 10), async (req, res) => {
   try {
     const found = await pool.query('SELECT id FROM projects WHERE slug = $1', [req.params.slug]);
     if (!found.rows[0]) return fail(res, 404, 'Project not found');
@@ -179,8 +214,13 @@ router.post('/:slug/plots', authenticate, managersOnly, async (req, res) => {
     data.project_id = found.rows[0].id;
 
     const plot = await insertRow('plots', data);
-    res.status(201).json(plot);
+    const images = [];
+    for (const file of req.files || []) {
+      images.push(await insertRow('plot_images', { plot_id: plot.id, image_path: '/uploads/' + file.filename }));
+    }
+    res.status(201).json({ ...plot, images });
   } catch (err) {
+    (req.files || []).forEach((file) => removeFile('/uploads/' + file.filename));
     handleDbError(res, err);
   }
 });
@@ -194,9 +234,16 @@ router.delete('/:slug', authenticate, managersOnly, async (req, res) => {
     const project = found.rows[0];
     if (!project) return fail(res, 404, 'Project not found');
 
+    const images = await pool.query(
+      `SELECT image_path FROM project_images WHERE project_id = $1
+       UNION ALL
+       SELECT pi.image_path FROM plot_images pi JOIN plots pl ON pl.id = pi.plot_id WHERE pl.project_id = $1`,
+      [project.id]
+    );
     await pool.query('DELETE FROM plots WHERE project_id = $1', [project.id]);
     await pool.query('DELETE FROM projects WHERE id = $1', [project.id]);
     removeFile(project.cover_image);
+    images.rows.forEach((image) => removeFile(image.image_path));
 
     res.json({ message: 'Project deleted' });
   } catch (err) {
@@ -210,11 +257,15 @@ router.delete('/:slug/plots/:plotId', authenticate, managersOnly, async (req, re
     const found = await pool.query('SELECT id FROM projects WHERE slug = $1', [req.params.slug]);
     if (!found.rows[0]) return fail(res, 404, 'Project not found');
 
+    const images = await pool.query('SELECT image_path FROM plot_images WHERE plot_id = $1', [
+      req.params.plotId,
+    ]);
     const result = await pool.query('DELETE FROM plots WHERE id = $1 AND project_id = $2', [
       req.params.plotId,
       found.rows[0].id,
     ]);
     if (result.rowCount === 0) return fail(res, 404, 'Plot not found');
+    images.rows.forEach((image) => removeFile(image.image_path));
 
     res.json({ message: 'Plot deleted' });
   } catch (err) {

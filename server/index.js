@@ -9,6 +9,7 @@ import projectRoutes from './routes/projects.js';
 import plotRoutes from './routes/plots.js';
 import manageRoutes from './routes/manage.js';
 import leadRoutes from './routes/leads.js';
+import translationRoutes from './routes/translation.js';
 
 const app = express();
 const PORT = process.env.PORT || 5001;
@@ -28,6 +29,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/projects', projectRoutes);
 app.use('/api/plots', plotRoutes);
 app.use('/api/leads', leadRoutes);
+app.use('/api/translation', translationRoutes);
 app.use('/api', manageRoutes); // edit project / edit plot / plot status
 
 // Unknown API route

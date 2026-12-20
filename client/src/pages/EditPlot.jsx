@@ -1,13 +1,13 @@
-import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import api, { errMsg } from '../api';
-import AutoForm from '../components/AutoForm';
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import api, { errMsg } from "../api";
+import AutoForm from "../components/AutoForm";
 
 export default function EditPlot() {
   const { slug, plotId } = useParams();
   const navigate = useNavigate();
   const [plot, setPlot] = useState(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -17,11 +17,14 @@ export default function EditPlot() {
       .catch((e) => setError(errMsg(e)));
   }, [plotId]);
 
-  const save = async (values) => {
+  const save = async (values, _coverImage, galleryFiles) => {
     setSaving(true);
-    setError('');
+    setError("");
     try {
-      await api.put(`/plots/${plotId}`, values);
+      const form = new FormData();
+      Object.entries(values).forEach(([key, value]) => form.append(key, value));
+      galleryFiles.forEach((file) => form.append("images", file));
+      await api.put(`/plots/${plotId}`, form);
       navigate(`/projects/${slug}`);
     } catch (e) {
       setError(errMsg(e));
@@ -37,6 +40,9 @@ export default function EditPlot() {
       {plot && (
         <AutoForm
           initial={plot}
+          withGallery
+          galleryImages={plot.images || []}
+          galleryLabel="Plot images"
           submitLabel="Save changes"
           cancelTo={`/projects/${slug}`}
           onSubmit={save}

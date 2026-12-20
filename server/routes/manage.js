@@ -96,7 +96,8 @@ router.get('/projects/:slug/edit-data', authenticate, managersOnly, async (req, 
   try {
     const { rows } = await pool.query('SELECT * FROM projects WHERE slug = $1', [req.params.slug]);
     if (!rows[0]) return fail(res, 404, 'Project not found');
-    res.json(rows[0]);
+    const images = await pool.query('SELECT * FROM project_images WHERE project_id = $1 ORDER BY id', [rows[0].id]);
+    res.json({ ...rows[0], images: images.rows });
   } catch (err) {
     handleDbError(res, err);
   }
@@ -107,24 +108,33 @@ router.put(
   '/projects/:slug',
   authenticate,
   managersOnly,
-  upload.single('cover_image'),
+  upload.fields([{ name: 'cover_image', maxCount: 1 }, { name: 'gallery_images', maxCount: 12 }]),
   async (req, res) => {
     try {
+      const coverImage = req.files?.cover_image?.[0];
+      const galleryImages = req.files?.gallery_images || [];
       const old = await pool.query('SELECT cover_image FROM projects WHERE slug = $1', [
         req.params.slug,
       ]);
       if (!old.rows[0]) {
-        if (req.file) removeFile('/uploads/' + req.file.filename);
+        if (coverImage) removeFile('/uploads/' + coverImage.filename);
+        galleryImages.forEach((file) => removeFile('/uploads/' + file.filename));
         return fail(res, 404, 'Project not found');
       }
 
-      const extra = req.file ? { cover_image: '/uploads/' + req.file.filename } : {};
+      const extra = coverImage ? { cover_image: '/uploads/' + coverImage.filename } : {};
       const updated = await updateRow('projects', 'slug', req.params.slug, req.body, extra);
 
-      if (req.file) removeFile(old.rows[0].cover_image);
+      if (coverImage) removeFile(old.rows[0].cover_image);
+      for (const file of galleryImages) {
+        await pool.query('INSERT INTO project_images (project_id, image_path) VALUES ($1, $2)', [
+          updated.id,
+          '/uploads/' + file.filename,
+        ]);
+      }
       res.json(updated);
     } catch (err) {
-      if (req.file) removeFile('/uploads/' + req.file.filename);
+      Object.values(req.files || {}).flat().forEach((file) => removeFile('/uploads/' + file.filename));
       handleDbError(res, err);
     }
   }
@@ -137,19 +147,29 @@ router.get('/plots/:id', authenticate, managersOnly, async (req, res) => {
   try {
     const { rows } = await pool.query('SELECT * FROM plots WHERE id = $1', [req.params.id]);
     if (!rows[0]) return fail(res, 404, 'Plot not found');
-    res.json(rows[0]);
+    const images = await pool.query('SELECT * FROM plot_images WHERE plot_id = $1 ORDER BY id', [req.params.id]);
+    res.json({ ...rows[0], images: images.rows });
   } catch (err) {
     handleDbError(res, err);
   }
 });
 
 // Update plot
-router.put('/plots/:id', authenticate, managersOnly, async (req, res) => {
+router.put('/plots/:id', authenticate, managersOnly, upload.array('images', 10), async (req, res) => {
   try {
     const updated = await updateRow('plots', 'id', req.params.id, req.body);
     if (!updated) return fail(res, 404, 'Plot not found');
-    res.json(updated);
+    const images = [];
+    for (const file of req.files || []) {
+      const { rows } = await pool.query(
+        'INSERT INTO plot_images (plot_id, image_path) VALUES ($1, $2) RETURNING *',
+        [updated.id, '/uploads/' + file.filename]
+      );
+      images.push(rows[0]);
+    }
+    res.json({ ...updated, images });
   } catch (err) {
+    (req.files || []).forEach((file) => removeFile('/uploads/' + file.filename));
     handleDbError(res, err);
   }
 });

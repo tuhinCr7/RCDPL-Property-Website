@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api, { errMsg } from '../api';
+import { prepareImageUpload, prepareImageUploads } from '../utils/imageUpload';
 
 export default function AddProject() {
   const navigate = useNavigate();
@@ -9,6 +10,7 @@ export default function AddProject() {
     total_area_acres: '', development_status: 'ongoing', is_featured: false,
   });
   const [image, setImage] = useState(null);
+  const [galleryImages, setGalleryImages] = useState([]);
   const [error, setError] = useState('');
 
   const set = (k) => (e) =>
@@ -19,6 +21,7 @@ export default function AddProject() {
     const fd = new FormData();
     Object.entries(form).forEach(([k, v]) => fd.append(k, v));
     if (image) fd.append('cover_image', image);
+    galleryImages.forEach((file) => fd.append('gallery_images', file));
     try {
       const { data } = await api.post('/projects', fd);
       navigate(`/projects/${data.slug}`);
@@ -40,7 +43,10 @@ export default function AddProject() {
           <option value="ongoing">Ongoing</option>
           <option value="completed">Completed</option>
         </select>
-        <input className="form-control mb-3" type="file" accept="image/*" onChange={(e) => setImage(e.target.files[0])} />
+        <label className="form-label">Cover image</label>
+        <input className="form-control mb-3" type="file" accept="image/*" onChange={async (e) => { try { setImage(e.target.files[0] ? await prepareImageUpload(e.target.files[0]) : null); } catch (err) { setError(err.message); } }} />
+        <label className="form-label">Project gallery images</label>
+        <input className="form-control mb-3" type="file" accept="image/*" multiple onChange={async (e) => { try { setGalleryImages(await prepareImageUploads(e.target.files)); } catch (err) { setError(err.message); } }} />
         <div className="form-check mb-3">
           <input type="checkbox" className="form-check-input" id="feat" checked={form.is_featured} onChange={set('is_featured')} />
           <label htmlFor="feat" className="form-check-label">Show on homepage (featured)</label>
