@@ -1,6 +1,8 @@
 """Private, self-hosted English <-> Bengali model inference service."""
 from __future__ import annotations
 
+import hmac
+import logging
 import os
 import threading
 from functools import lru_cache
@@ -9,6 +11,9 @@ import torch
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field, field_validator
 from transformers import AutoModelForSeq2SeqLM, AutoTokenizer, MarianMTModel, MarianTokenizer
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+logger = logging.getLogger("rcpdl.translation")
 
 APP_TOKEN = os.environ.get("TRANSLATION_INTERNAL_TOKEN", "")
 MAX_TEXT_LENGTH = 2_000
@@ -21,6 +26,15 @@ MODELS = {
 }
 load_lock = threading.Lock()
 model_lock = threading.Lock()
+status_lock = threading.Lock()
+model_status: dict[str, str] = {f"{src}->{tgt}": "not_loaded" for src, tgt in MODELS}
+model_errors: dict[str, str] = {}
+
+if not APP_TOKEN:
+    logger.warning(
+        "TRANSLATION_INTERNAL_TOKEN is not set; protected endpoints will return 401. "
+        "Start uvicorn with --env-file .env or export the token."
+    )
 
 app = FastAPI(title="RCPDL Local Translation Service", docs_url=None, redoc_url=None)
 
@@ -39,7 +53,7 @@ class TranslationRequest(BaseModel):
 
 
 def authorize(token: str | None) -> None:
-    if not APP_TOKEN or token != APP_TOKEN:
+    if not APP_TOKEN or not token or not hmac.compare_digest(token, APP_TOKEN):
         raise HTTPException(status_code=401, detail="Unauthorized")
 
 
@@ -49,15 +63,50 @@ def _load_model(source: str, target: str):
         name, tokenizer_class, model_class = MODELS[(source, target)]
     except KeyError as error:
         raise HTTPException(status_code=400, detail="Only English and Bengali are supported") from error
+    logger.info("Loading translation model %s (%s -> %s)", name, source, target)
     tokenizer = tokenizer_class.from_pretrained(name)
     model = model_class.from_pretrained(name)
     model.eval()
+    logger.info("Loaded translation model %s (%s -> %s)", name, source, target)
     return name, tokenizer, model
 
 
 def get_model(source: str, target: str):
+    pair = f"{source}->{target}"
     with load_lock:
-        return _load_model(source, target)
+        with status_lock:
+            if model_status.get(pair) != "loaded":
+                model_status[pair] = "loading"
+                model_errors.pop(pair, None)
+        try:
+            loaded = _load_model(source, target)
+        except Exception as error:
+            logger.exception("Failed to load model for %s", pair)
+            with status_lock:
+                model_status[pair] = "error"
+                model_errors[pair] = str(error)[:240]
+            raise
+        with status_lock:
+            model_status[pair] = "loaded"
+            model_errors.pop(pair, None)
+        return loaded
+
+
+def _warm_in_background(source: str, target: str) -> None:
+    pair = f"{source}->{target}"
+    with status_lock:
+        if model_status.get(pair) in ("loaded", "loading"):
+            return
+        model_status[pair] = "loading"
+
+    def run() -> None:
+        try:
+            get_model(source, target)
+        except Exception:
+            # Error is already recorded and logged inside get_model.
+            pass
+
+    threading.Thread(target=run, daemon=True).start()
 
 
 def translate(texts: list[str], source: str, target: str) -> tuple[str, list[str]]:
@@ -86,14 +135,22 @@ def translate(texts: list[str], source: str, target: str) -> tuple[str, list[str
 
 @app.get("/health")
 def health():
-    return {"ok": True, "modelsLoaded": _load_model.cache_info().currsize}
+    with status_lock:
+        models_snapshot = dict(model_status)
+        errors_snapshot = dict(model_errors)
+    return {
+        "ok": True,
+        "configured": bool(APP_TOKEN),
+        "modelsLoaded": _load_model.cache_info().currsize,
+        "models": models_snapshot,
+        "errors": errors_snapshot,
+    }
 
 
 @app.post("/warm")
 def warm_model(x_translation_internal_token: str | None = Header(default=None)):
     authorize(x_translation_internal_token)
-    # Load in the background so the website's initial page remains fast.
-    threading.Thread(target=lambda: get_model("en", "bn"), daemon=True).start()
+    _warm_in_background("en", "bn")
     return {"ok": True}
 
 
@@ -102,5 +159,11 @@ def translate_route(payload: TranslationRequest, x_translation_internal_token: s
     authorize(x_translation_internal_token)
     if (payload.source, payload.target) not in MODELS:
         raise HTTPException(status_code=400, detail="source and target must be en/bn or bn/en")
-    model, translations = translate(payload.texts, payload.source, payload.target)
+    try:
+        model, translations = translate(payload.texts, payload.source, payload.target)
+    except HTTPException:
+        raise
+    except Exception as error:
+        logger.exception("Translation failed for %s -> %s", payload.source, payload.target)
+        raise HTTPException(status_code=503, detail=f"Translation inference failed: {error}") from error
     return {"translations": translations, "source": payload.source, "target": payload.target, "model": model}

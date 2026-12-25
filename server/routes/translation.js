@@ -13,16 +13,33 @@ const UPSTREAM_TIMEOUT_MS = 60_000;
 const cache = new Map();
 const requests = new Map();
 
+function describeUpstreamError(error, serviceUrl) {
+  const code = error?.cause?.code || error?.code;
+  if (error?.name === 'TimeoutError' || error?.name === 'AbortError') {
+    return `timed out after ${UPSTREAM_TIMEOUT_MS}ms waiting for ${serviceUrl}`;
+  }
+  if (code === 'ECONNREFUSED') {
+    return `connection refused at ${serviceUrl} (is translation-service running?)`;
+  }
+  if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') {
+    return `could not resolve host for ${serviceUrl} (${code})`;
+  }
+  return error?.message || String(error);
+}
+
 router.post('/warm', async (req, res) => {
   const serviceUrl = process.env.TRANSLATION_SERVICE_URL;
   const serviceToken = process.env.TRANSLATION_INTERNAL_TOKEN;
   if (!serviceUrl || !serviceToken) return res.status(204).end();
   try {
-    await fetch(`${serviceUrl.replace(/\/$/, '')}/warm`, {
+    const response = await fetch(`${serviceUrl.replace(/\/$/, '')}/warm`, {
       method: 'POST',
       headers: { 'X-Translation-Internal-Token': serviceToken },
-      signal: AbortSignal.timeout(1_000),
+      signal: AbortSignal.timeout(1_500),
     });
+    if (response.status === 401 || response.status === 403) {
+      console.warn('Local translation warm-up rejected: check TRANSLATION_INTERNAL_TOKEN match between server/.env and translation-service/.env');
+    }
   } catch {
     // Warm-up is best-effort; translation requests still report real failures.
   }
@@ -144,7 +161,13 @@ router.post('/translate', async (req, res) => {
         body: JSON.stringify({ texts: uniqueTexts, source: sourceLanguage, target: targetLanguage }),
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
       });
-      if (!response.ok) throw new Error(`translation service returned ${response.status}`);
+      if (!response.ok) {
+        if (response.status === 401 || response.status === 403) {
+          throw new Error(`translation service auth failed (${response.status}): verify TRANSLATION_INTERNAL_TOKEN matches`);
+        }
+        const detail = await response.text().catch(() => '');
+        throw new Error(`translation service returned ${response.status}${detail ? `: ${detail.slice(0, 240)}` : ''}`);
+      }
       const body = await response.json();
       if (!Array.isArray(body.translations) || body.translations.length !== uniqueTexts.length) {
         throw new Error('translation service returned an invalid response');
@@ -164,7 +187,7 @@ router.post('/translate', async (req, res) => {
       ? { translations: translated, source: sourceLanguage, target: targetLanguage }
       : { translatedText: translated[0], source: sourceLanguage, target: targetLanguage });
   } catch (error) {
-    console.error('Local translation service error:', error.message);
+    console.error('Local translation service error:', describeUpstreamError(error, serviceUrl));
     return fail(res, 503, 'Translation is temporarily unavailable; English content remains available.');
   }
 });
