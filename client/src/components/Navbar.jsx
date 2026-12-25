@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import logo from "../assets/RCPDL.png";
 import { useLanguage } from "../context/LanguageContext";
@@ -7,9 +7,16 @@ import { useLanguage } from "../context/LanguageContext";
 export default function Navbar() {
   const { user, logout, isManager } = useAuth();
   const { isBangla, toggleLanguage } = useLanguage();
+  const location = useLocation();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
+  const scrollToLocations = () => {
+    close();
+    if (location.pathname === "/") {
+      document.getElementById("locations")?.scrollIntoView({ behavior: "smooth" });
+    }
+  };
   const links = isManager ? (
     <>
       <Link to="/admin" onClick={close}>
@@ -36,7 +43,7 @@ export default function Navbar() {
       <Link to="/projects" onClick={close}>
         {isBangla ? "প্রকল্পসমূহ" : "Our Projects"}
       </Link>
-      <Link to="/#locations" onClick={close}>
+      <Link to="/#locations" onClick={scrollToLocations}>
         {isBangla ? "লোকেশন" : "Locations"}
       </Link>
       <a href="#contact" onClick={close}>
