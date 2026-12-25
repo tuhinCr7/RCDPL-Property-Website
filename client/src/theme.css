@@ -247,6 +247,7 @@ p {
 }
 .search-field > span {
   display: block;
+  flex: 1;
   min-width: 0;
 }
 .search-field b {

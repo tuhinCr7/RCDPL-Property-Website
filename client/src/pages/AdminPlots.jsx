@@ -34,11 +34,12 @@ export default function AdminPlots() {
     () => new Map(projects.map((project) => [project.id, project])),
     [projects],
   );
+  const normalizedQuery = query.trim().toLowerCase();
   const visible = plots.filter((plot) => {
     const text =
       `${plot.plot_number} ${plot.project_name} ${plot.location}`.toLowerCase();
     return (
-      (!status || plot.status === status) && text.includes(query.toLowerCase())
+      (!status || plot.status === status) && text.includes(normalizedQuery)
     );
   });
   const pages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));

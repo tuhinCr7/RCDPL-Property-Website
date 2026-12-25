@@ -32,12 +32,15 @@ export default function Home() {
   const submitSearch = (event) => {
     event.preventDefault();
     const query = new URLSearchParams();
-    if (search.location) query.set("location", search.location);
-    if (search.minSize) query.set("minSize", search.minSize);
-    if (search.maxPrice) query.set("maxPrice", search.maxPrice);
+    const location = search.location.trim();
+    const minSize = search.minSize.trim();
+    const maxPrice = search.maxPrice.trim();
+    if (location) query.set("location", location);
+    if (minSize) query.set("minSize", minSize);
+    if (maxPrice) query.set("maxPrice", maxPrice);
     navigate(`/plots${query.toString() ? `?${query}` : ""}`);
   };
-  const hasSearchFilters = Object.values(search).some(Boolean);
+  const hasSearchFilters = Object.values(search).some((value) => value.trim());
   const clearSearch = () =>
     setSearch({ location: "", minSize: "", maxPrice: "" });
 

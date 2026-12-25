@@ -8,7 +8,8 @@ const MAX_TEXT_LENGTH = 2_000;
 const MAX_TOTAL_LENGTH = 20_000;
 const CACHE_LIMIT = 2_000;
 const RATE_WINDOW_MS = 60_000;
-const RATE_LIMIT = 30;
+const RATE_LIMIT = 90;
+const UPSTREAM_TIMEOUT_MS = 60_000;
 const cache = new Map();
 const requests = new Map();
 
@@ -68,15 +69,18 @@ async function readPersistentCache(items, source, target) {
 async function writePersistentCache(entries, source, target) {
   if (!entries.length) return;
   try {
-    await Promise.all(entries.map(({ text, translation }) => pool.query(
+    const texts = entries.map((entry) => entry.text);
+    const translations = entries.map((entry) => entry.translation);
+    await pool.query(
       `INSERT INTO content_translations
          (source_table, source_id, source_field, source_text, target_language, translated_text, model_name, model_version)
-       VALUES ('runtime', 0, 'text', $1, $2, $3, 'local-transformers', '1')
+       SELECT 'runtime', 0, 'text', item.source_text, $3, item.translated_text, 'local-transformers', '1'
+       FROM unnest($1::text[], $2::text[]) AS item(source_text, translated_text)
        ON CONFLICT (source_table, source_id, source_field, source_text, target_language)
        DO UPDATE SET translated_text = EXCLUDED.translated_text, model_name = EXCLUDED.model_name,
                      model_version = EXCLUDED.model_version, updated_at = NOW()`,
-      [text, target, translation]
-    )));
+      [texts, translations, target]
+    );
   } catch (error) {
     console.warn('Translation cache database write failed:', error.message);
   }
@@ -125,21 +129,36 @@ router.post('/translate', async (req, res) => {
       });
     }
     if (pending.length) {
+      // Deduplicate before calling the model service so repeated labels are translated once.
+      const pendingByText = new Map();
+      pending.forEach((entry) => {
+        const list = pendingByText.get(entry.item);
+        if (list) list.push(entry);
+        else pendingByText.set(entry.item, [entry]);
+      });
+      const uniqueTexts = Array.from(pendingByText.keys());
+
       const response = await fetch(`${serviceUrl.replace(/\/$/, '')}/translate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Translation-Internal-Token': serviceToken },
-        body: JSON.stringify({ texts: pending.map(({ item }) => item), source: sourceLanguage, target: targetLanguage }),
-        signal: AbortSignal.timeout(30_000),
+        body: JSON.stringify({ texts: uniqueTexts, source: sourceLanguage, target: targetLanguage }),
+        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
       });
       if (!response.ok) throw new Error(`translation service returned ${response.status}`);
       const body = await response.json();
-      if (!Array.isArray(body.translations) || body.translations.length !== pending.length) throw new Error('translation service returned an invalid response');
+      if (!Array.isArray(body.translations) || body.translations.length !== uniqueTexts.length) {
+        throw new Error('translation service returned an invalid response');
+      }
       const persisted = body.translations.map((value, index) => {
-        translated[pending[index].index] = value;
-        cacheTranslation(pending[index].key, value);
-        return { text: pending[index].item, translation: value };
+        const textValue = uniqueTexts[index];
+        pendingByText.get(textValue).forEach((entry) => {
+          translated[entry.index] = value;
+          cacheTranslation(entry.key, value);
+        });
+        return { text: textValue, translation: value };
       });
-      await writePersistentCache(persisted, sourceLanguage, targetLanguage);
+      // Persist in the background so the user receives translations right away.
+      void writePersistentCache(persisted, sourceLanguage, targetLanguage);
     }
     return res.json(text === undefined
       ? { translations: translated, source: sourceLanguage, target: targetLanguage }

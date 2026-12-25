@@ -66,11 +66,12 @@ export default function Navbar() {
           <span />
         </button>
         <div className={`nav-menu ${open ? "is-open" : ""}`}>
-          <div className="nav-links">{links}</div>
-          <div className="nav-account">
+          <div className="nav-links" data-no-translate>
+            {links}
+          </div>
+          <div className="nav-account" data-no-translate>
             <button
               className="language-switch"
-              data-no-translate
               type="button"
               onClick={toggleLanguage}
               aria-label="Switch language"

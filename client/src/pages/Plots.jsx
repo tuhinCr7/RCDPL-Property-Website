@@ -1,34 +1,120 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import api from "../api";
+import api, { errMsg } from "../api";
 import StatusBadge from "../components/StatusBadge";
 
-export default function Plots() {
-  const [params] = useSearchParams();
-  const [filters, setFilters] = useState({
+const DEFAULT_FILTERS = {
+  location: "",
+  minPrice: "",
+  maxPrice: "",
+  minSize: "",
+  maxSize: "",
+  facing: "",
+  corner: false,
+  sort: "latest",
+  status: "available",
+};
+
+const readFilters = (params) => {
+  const statusParam = params.get("status");
+  return {
     location: params.get("location") || "",
-    minPrice: "",
+    minPrice: params.get("minPrice") || "",
     maxPrice: params.get("maxPrice") || "",
     minSize: params.get("minSize") || "",
-    facing: "",
-    corner: false,
-    sort: "latest",
-    status:
-      params.get("status") === "all" ? "" : params.get("status") || "available",
-  });
-  const [plots, setPlots] = useState([]);
-
-  const load = () => {
-    const q = {};
-    Object.entries(filters).forEach(([k, v]) => {
-      if (v !== "" && v !== false) q[k] = v;
-    });
-    api.get("/plots", { params: q }).then((r) => setPlots(r.data));
+    maxSize: params.get("maxSize") || "",
+    facing: params.get("facing") || "",
+    corner: params.get("corner") === "true",
+    sort: params.get("sort") || "latest",
+    status: statusParam === "all" ? "" : statusParam || "available",
   };
+};
+
+const toApiParams = (filters) => {
+  const q = {};
+  const location = filters.location.trim();
+  const minPrice = String(filters.minPrice).trim();
+  const maxPrice = String(filters.maxPrice).trim();
+  const minSize = String(filters.minSize).trim();
+  const maxSize = String(filters.maxSize).trim();
+  if (location) q.location = location;
+  if (minPrice) q.minPrice = minPrice;
+  if (maxPrice) q.maxPrice = maxPrice;
+  if (minSize) q.minSize = minSize;
+  if (maxSize) q.maxSize = maxSize;
+  if (filters.facing) q.facing = filters.facing;
+  if (filters.corner) q.corner = "true";
+  if (filters.sort) q.sort = filters.sort;
+  if (filters.status) q.status = filters.status;
+  return q;
+};
+
+const toUrlParams = (filters) => {
+  const q = new URLSearchParams();
+  const apiParams = toApiParams(filters);
+  Object.entries(apiParams).forEach(([k, v]) => {
+    if (k === "sort" && v === "latest") return;
+    if (k === "status" && v === "available") return;
+    q.set(k, v);
+  });
+  if (!filters.status) q.set("status", "all");
+  return q;
+};
+
+export default function Plots() {
+  const [params, setParams] = useSearchParams();
+  const [filters, setFilters] = useState(() => readFilters(params));
+  const [plots, setPlots] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const paramsKey = params.toString();
 
   useEffect(() => {
-    load();
-  }, []); // first load
+    const nextFilters = readFilters(new URLSearchParams(paramsKey));
+    setFilters(nextFilters);
+
+    const controller = new AbortController();
+    setLoading(true);
+    setError("");
+
+    api
+      .get("/plots", {
+        params: toApiParams(nextFilters),
+        signal: controller.signal,
+      })
+      .then((r) => setPlots(r.data))
+      .catch((err) => {
+        if (err.code === "ERR_CANCELED") return;
+        setPlots([]);
+        setError(errMsg(err));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+
+    return () => controller.abort();
+  }, [paramsKey, reloadKey]);
+
+  const applyFilters = (event) => {
+    event.preventDefault();
+    const nextParams = toUrlParams(filters);
+    if (nextParams.toString() === paramsKey) {
+      setReloadKey((k) => k + 1);
+    } else {
+      setParams(nextParams);
+    }
+  };
+
+  const resetFilters = () => {
+    setFilters(DEFAULT_FILTERS);
+    if (paramsKey === "") {
+      setReloadKey((k) => k + 1);
+    } else {
+      setParams(new URLSearchParams());
+    }
+  };
 
   const set = (k) => (e) =>
     setFilters({
@@ -43,23 +129,19 @@ export default function Plots() {
         <h1>Available Plots</h1>
         <p>Search current availability across our developments.</p>
       </header>
-      <form
-        className="row g-2 mb-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          load();
-        }}
-      >
+      <form className="row g-2 mb-4" onSubmit={applyFilters}>
         <div className="col-md-3">
           <input
             className="form-control"
-            placeholder="Location"
+            placeholder="Location or project"
             value={filters.location}
             onChange={set("location")}
           />
         </div>
         <div className="col-md-2">
           <input
+            type="number"
+            min="0"
             className="form-control"
             placeholder="Min price"
             value={filters.minPrice}
@@ -68,6 +150,8 @@ export default function Plots() {
         </div>
         <div className="col-md-2">
           <input
+            type="number"
+            min="0"
             className="form-control"
             placeholder="Max price"
             value={filters.maxPrice}
@@ -76,6 +160,8 @@ export default function Plots() {
         </div>
         <div className="col-md-2">
           <input
+            type="number"
+            min="0"
             className="form-control"
             placeholder="Min sqft"
             value={filters.minSize}
@@ -128,10 +214,21 @@ export default function Plots() {
           />
           <label htmlFor="corner">Corner plot</label>
         </div>
-        <div className="col-md-2">
-          <button className="btn btn-primary w-100">Filter</button>
+        <div className="col-md-4 d-flex gap-2">
+          <button type="submit" className="btn btn-primary flex-grow-1">
+            Filter
+          </button>
+          <button
+            type="button"
+            className="btn btn-outline-secondary"
+            onClick={resetFilters}
+          >
+            Clear
+          </button>
         </div>
       </form>
+
+      {error && <div className="alert alert-danger">{error}</div>}
 
       <div className="table-responsive">
         <table className="table mb-0">
@@ -146,27 +243,36 @@ export default function Plots() {
             </tr>
           </thead>
           <tbody>
-            {plots.length === 0 && (
+            {loading ? (
               <tr>
-                <td colSpan="6">No plots match your filters.</td>
+                <td colSpan="6">Loading plots…</td>
               </tr>
+            ) : plots.length === 0 ? (
+              <tr>
+                <td colSpan="6">
+                  {error
+                    ? "Could not load plots. Please try again."
+                    : "No plots match your filters."}
+                </td>
+              </tr>
+            ) : (
+              plots.map((p) => (
+                <tr key={p.id}>
+                  <td>
+                    <Link to={`/projects/${p.project_slug}`}>
+                      {p.project_name}
+                    </Link>
+                  </td>
+                  <td>{p.plot_number}</td>
+                  <td>{p.size_sqft}</td>
+                  <td>{Number(p.price).toLocaleString()}</td>
+                  <td className="text-capitalize">{p.facing}</td>
+                  <td>
+                    <StatusBadge status={p.status} />
+                  </td>
+                </tr>
+              ))
             )}
-            {plots.map((p) => (
-              <tr key={p.id}>
-                <td>
-                  <Link to={`/projects/${p.project_slug}`}>
-                    {p.project_name}
-                  </Link>
-                </td>
-                <td>{p.plot_number}</td>
-                <td>{p.size_sqft}</td>
-                <td>{Number(p.price).toLocaleString()}</td>
-                <td className="text-capitalize">{p.facing}</td>
-                <td>
-                  <StatusBadge status={p.status} />
-                </td>
-              </tr>
-            ))}
           </tbody>
         </table>
       </div>

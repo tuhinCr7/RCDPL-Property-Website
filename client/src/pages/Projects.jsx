@@ -19,20 +19,19 @@ export default function Projects() {
       .catch(() => setProjects([]));
   }, []);
 
-  const results = useMemo(
-    () =>
-      projects.filter((project) => {
-        const matchText =
-          `${project.name} ${project.location} ${project.developer_name || ""}`
-            .toLowerCase()
-            .includes(query.toLowerCase());
-        return (
-          matchText &&
-          (status === "all" || project.development_status === status)
-        );
-      }),
-    [projects, query, status],
-  );
+  const results = useMemo(() => {
+    const normalizedQuery = query.trim().toLowerCase();
+    return projects.filter((project) => {
+      const matchText =
+        `${project.name} ${project.location} ${project.developer_name || ""}`
+          .toLowerCase()
+          .includes(normalizedQuery);
+      return (
+        matchText &&
+        (status === "all" || project.development_status === status)
+      );
+    });
+  }, [projects, query, status]);
 
   const copy = isBangla
     ? {
@@ -85,14 +84,14 @@ export default function Projects() {
       };
   return (
     <section className="catalog-page">
-      <header className="catalog-hero">
+      <header className="catalog-hero" data-no-translate>
         <div>
           <p className="catalog-kicker">{copy.kicker}</p>
           <h1>{copy.title}</h1>
         </div>
         <p>{copy.intro}</p>
       </header>
-      <div className="catalog-toolbar">
+      <div className="catalog-toolbar" data-no-translate>
         <label className="catalog-search">
           <Search size={18} />
           <input
@@ -116,14 +115,16 @@ export default function Projects() {
           </select>
         </div>
       </div>
-      <div className="catalog-summary">
+      <div className="catalog-summary" data-no-translate>
         <span>
           {results.length} {copy.development}
         </span>
         <span>{copy.selected}</span>
       </div>
       {results.length === 0 ? (
-        <div className="catalog-empty">{copy.empty}</div>
+        <div className="catalog-empty" data-no-translate>
+          {copy.empty}
+        </div>
       ) : (
         <div className="catalog-grid">
           {results.map((project, index) => (
@@ -158,7 +159,11 @@ export default function Projects() {
                     "A thoughtfully planned RCPDL development with long-term potential."}
                 </p>
                 <div className="catalog-card-footer">
-                  <span>
+                  <span
+                    data-no-translate={
+                      Number(project.total_area_acres) > 0 ? undefined : ""
+                    }
+                  >
                     {Number(project.total_area_acres) > 0
                       ? `${project.total_area_acres} acres`
                       : copy.request}
@@ -166,6 +171,7 @@ export default function Projects() {
                   <Link
                     to={`/projects/${project.slug}`}
                     className="catalog-link"
+                    data-no-translate
                   >
                     {copy.explore} <ArrowUpRight size={17} />
                   </Link>

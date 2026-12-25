@@ -13,10 +13,13 @@ from transformers import AutoModelForSeq2SeqLM, AutoTokenizer, MarianMTModel, Ma
 APP_TOKEN = os.environ.get("TRANSLATION_INTERNAL_TOKEN", "")
 MAX_TEXT_LENGTH = 2_000
 MAX_BATCH = 100
+MICRO_BATCH = 16
+MAX_INPUT_TOKENS = 256
 MODELS = {
     ("en", "bn"): ("udgamlabs/Paar-en-bn", MarianTokenizer, MarianMTModel),
     ("bn", "en"): ("Helsinki-NLP/opus-mt-bn-en", AutoTokenizer, AutoModelForSeq2SeqLM),
 }
+load_lock = threading.Lock()
 model_lock = threading.Lock()
 
 app = FastAPI(title="RCPDL Local Translation Service", docs_url=None, redoc_url=None)
@@ -41,7 +44,7 @@ def authorize(token: str | None) -> None:
 
 
 @lru_cache(maxsize=2)
-def get_model(source: str, target: str):
+def _load_model(source: str, target: str):
     try:
         name, tokenizer_class, model_class = MODELS[(source, target)]
     except KeyError as error:
@@ -52,17 +55,38 @@ def get_model(source: str, target: str):
     return name, tokenizer, model
 
 
+def get_model(source: str, target: str):
+    with load_lock:
+        return _load_model(source, target)
+
+
 def translate(texts: list[str], source: str, target: str) -> tuple[str, list[str]]:
     name, tokenizer, model = get_model(source, target)
+    unique_texts = list(dict.fromkeys(texts))
+    # Group similar-length strings together to avoid wasting compute on padding.
+    ordered = sorted(unique_texts, key=len)
+    results: dict[str, str] = {}
     with model_lock, torch.inference_mode():
-        encoded = tokenizer(texts, return_tensors="pt", padding=True, truncation=True, max_length=128)
-        generated = model.generate(**encoded, num_beams=1, max_new_tokens=200)
-    return name, tokenizer.batch_decode(generated, skip_special_tokens=True)
+        for offset in range(0, len(ordered), MICRO_BATCH):
+            chunk = ordered[offset:offset + MICRO_BATCH]
+            encoded = tokenizer(
+                chunk,
+                return_tensors="pt",
+                padding=True,
+                truncation=True,
+                max_length=MAX_INPUT_TOKENS,
+            )
+            max_new = min(256, max(24, int(encoded["input_ids"].shape[1]) * 2 + 12))
+            generated = model.generate(**encoded, num_beams=1, max_new_tokens=max_new)
+            decoded = tokenizer.batch_decode(generated, skip_special_tokens=True)
+            for src, dst in zip(chunk, decoded):
+                results[src] = dst
+    return name, [results[text] for text in texts]
 
 
 @app.get("/health")
 def health():
-    return {"ok": True, "modelsLoaded": get_model.cache_info().currsize}
+    return {"ok": True, "modelsLoaded": _load_model.cache_info().currsize}
 
 
 @app.post("/warm")

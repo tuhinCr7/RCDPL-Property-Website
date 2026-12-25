@@ -3,27 +3,56 @@ import { pool } from '../db.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 
 const router = Router();
-const isNum = (v) => v !== undefined && v !== '' && !isNaN(v);
+const firstVal = (v) => (Array.isArray(v) ? v[0] : v);
+const toStr = (v) => {
+  const raw = firstVal(v);
+  return raw === undefined || raw === null ? '' : String(raw).trim();
+};
+const toNum = (v) => {
+  const s = toStr(v);
+  if (!s) return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+};
+const escapeLike = (s) => s.replace(/[\\%_]/g, '\\$&');
 
 router.get('/', asyncHandler(async (req, res) => {
   const { location, minPrice, maxPrice, minSize, maxSize, facing,
           corner, possession, status, sort } = req.query;
   const where = [];
   const params = [];
-  const add = (sql, val) => { params.push(val); where.push(sql.replace('?', `$${params.length}`)); };
+  const add = (sql, val) => {
+    params.push(val);
+    where.push(sql.replaceAll('?', `$${params.length}`));
+  };
 
-  if (location) add('pr.location ILIKE ?', `%${location}%`);
-  if (isNum(minPrice)) add('pl.price >= ?', minPrice);
-  if (isNum(maxPrice)) add('pl.price <= ?', maxPrice);
-  if (isNum(minSize)) add('pl.size_sqft >= ?', minSize);
-  if (isNum(maxSize)) add('pl.size_sqft <= ?', maxSize);
-  if (['north', 'south', 'east', 'west'].includes(facing)) add('pl.facing = ?', facing);
-  if (corner === 'true') where.push('pl.is_corner = TRUE');
-  if (['ready', 'soon', 'under_dev'].includes(possession)) add('pl.possession_status = ?', possession);
-  if (['available', 'booked', 'sold'].includes(status)) add('pl.status = ?', status);
+  const loc = toStr(location);
+  if (loc) add('(pr.location ILIKE ? OR pr.name ILIKE ?)', `%${escapeLike(loc)}%`);
+
+  const minP = toNum(minPrice);
+  const maxP = toNum(maxPrice);
+  const minS = toNum(minSize);
+  const maxS = toNum(maxSize);
+  if (minP !== null) add('pl.price >= ?', minP);
+  if (maxP !== null) add('pl.price <= ?', maxP);
+  if (minS !== null) add('pl.size_sqft >= ?', minS);
+  if (maxS !== null) add('pl.size_sqft <= ?', maxS);
+
+  const facingVal = toStr(facing).toLowerCase();
+  if (['north', 'south', 'east', 'west'].includes(facingVal)) add('pl.facing = ?', facingVal);
+  if (toStr(corner).toLowerCase() === 'true') where.push('pl.is_corner = TRUE');
+
+  const possessionVal = toStr(possession).toLowerCase();
+  if (['ready', 'soon', 'under_dev'].includes(possessionVal)) {
+    add('pl.possession_status = ?', possessionVal);
+  }
+
+  const statusVal = toStr(status).toLowerCase();
+  if (['available', 'booked', 'sold'].includes(statusVal)) add('pl.status = ?', statusVal);
 
   // Whitelisted sort options (never put user input straight into ORDER BY)
-  const orderBy = { latest: 'pl.created_at DESC', price_asc: 'pl.price ASC', price_desc: 'pl.price DESC' }[sort]
+  const sortVal = toStr(sort).toLowerCase();
+  const orderBy = { latest: 'pl.created_at DESC', price_asc: 'pl.price ASC', price_desc: 'pl.price DESC' }[sortVal]
     || 'pl.created_at DESC';
 
   const { rows } = await pool.query(
