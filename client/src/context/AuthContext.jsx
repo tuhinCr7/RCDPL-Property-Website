@@ -4,15 +4,23 @@ import api from "../api";
 const AuthContext = createContext(null);
 export const useAuth = () => useContext(AuthContext);
 
+const MANAGER_ROLES = ["content_admin", "sys_admin", "super_admin"];
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() =>
     JSON.parse(localStorage.getItem("user") || "null"),
   );
 
-  const save = ({ token, user }) => {
+  const save = ({ token, user: nextUser }) => {
     localStorage.setItem("token", token);
-    localStorage.setItem("user", JSON.stringify(user));
-    setUser(user);
+    localStorage.setItem("user", JSON.stringify(nextUser));
+    setUser(nextUser);
+    return nextUser;
+  };
+  const updateUser = (nextUser) => {
+    localStorage.setItem("user", JSON.stringify(nextUser));
+    setUser(nextUser);
+    return nextUser;
   };
   const login = async (email, password) =>
     save((await api.post("/auth/login", { email, password })).data);
@@ -24,11 +32,13 @@ export function AuthProvider({ children }) {
     setUser(null);
   };
 
-  const isManager =
-    !!user && ["content_admin", "sys_admin"].includes(user.role);
+  const isManager = !!user && MANAGER_ROLES.includes(user.role);
+  const isAgent = !!user && user.role === "agent";
 
   return (
-    <AuthContext.Provider value={{ user, login, register, logout, isManager }}>
+    <AuthContext.Provider
+      value={{ user, login, register, logout, updateUser, isManager, isAgent }}
+    >
       {children}
     </AuthContext.Provider>
   );

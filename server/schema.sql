@@ -5,9 +5,12 @@ CREATE TABLE users (
   phone VARCHAR(20),
   password_hash TEXT NOT NULL,
   role VARCHAR(20) NOT NULL DEFAULT 'customer'
-    CHECK (role IN ('customer','sales','content_admin','sys_admin','super_admin')),
-  created_at TIMESTAMPTZ DEFAULT NOW()
+    CHECK (role IN ('customer','sales','agent','content_admin','sys_admin','super_admin')),
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+CREATE INDEX idx_users_role_active ON users(role, is_active);
 
 CREATE TABLE projects (
   id SERIAL PRIMARY KEY,
@@ -75,12 +78,18 @@ CREATE TABLE IF NOT EXISTS leads (
   project_id INT REFERENCES projects(id) ON DELETE SET NULL,
   plot_id INT REFERENCES plots(id) ON DELETE SET NULL,
   user_id INT REFERENCES users(id) ON DELETE SET NULL,
+  assigned_agent_id INT REFERENCES users(id) ON DELETE SET NULL,
+  assigned_by INT REFERENCES users(id) ON DELETE SET NULL,
+  assigned_at TIMESTAMPTZ,
   name VARCHAR(100) NOT NULL,
   email VARCHAR(120),
   phone VARCHAR(20),
   message TEXT DEFAULT '',
   status VARCHAR(20) NOT NULL DEFAULT 'new'
-    CHECK (status IN ('new','contacted','closed')),
+    CHECK (status IN (
+      'new','assigned','contacted','interested',
+      'site_visit_scheduled','negotiation','booked','closed'
+    )),
   notes TEXT DEFAULT '',
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW(),
@@ -88,3 +97,73 @@ CREATE TABLE IF NOT EXISTS leads (
 );
 CREATE INDEX IF NOT EXISTS idx_leads_status ON leads(status);
 CREATE INDEX IF NOT EXISTS idx_leads_project ON leads(project_id);
+CREATE INDEX IF NOT EXISTS idx_leads_assigned_agent ON leads(assigned_agent_id);
+CREATE INDEX IF NOT EXISTS idx_leads_status_assigned ON leads(status, assigned_agent_id);
+
+CREATE TABLE IF NOT EXISTS project_agents (
+  id SERIAL PRIMARY KEY,
+  project_id INT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  agent_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  assigned_by INT REFERENCES users(id) ON DELETE SET NULL,
+  assigned_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  status VARCHAR(20) NOT NULL DEFAULT 'active'
+    CHECK (status IN ('active','inactive')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_project_agents_active_unique
+  ON project_agents(project_id, agent_id)
+  WHERE status = 'active';
+CREATE INDEX IF NOT EXISTS idx_project_agents_project ON project_agents(project_id, status);
+CREATE INDEX IF NOT EXISTS idx_project_agents_agent ON project_agents(agent_id, status);
+
+CREATE TABLE IF NOT EXISTS lead_assignments (
+  id SERIAL PRIMARY KEY,
+  inquiry_id INT NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
+  agent_id INT REFERENCES users(id) ON DELETE SET NULL,
+  previous_agent_id INT REFERENCES users(id) ON DELETE SET NULL,
+  assigned_by INT REFERENCES users(id) ON DELETE SET NULL,
+  notes TEXT NOT NULL DEFAULT '',
+  assigned_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_lead_assignments_inquiry ON lead_assignments(inquiry_id, assigned_at DESC);
+CREATE INDEX IF NOT EXISTS idx_lead_assignments_agent ON lead_assignments(agent_id, assigned_at DESC);
+
+CREATE TABLE IF NOT EXISTS client_activities (
+  id SERIAL PRIMARY KEY,
+  inquiry_id INT NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
+  agent_id INT REFERENCES users(id) ON DELETE SET NULL,
+  activity_type VARCHAR(30) NOT NULL
+    CHECK (activity_type IN ('phone_call','meeting','email','site_visit','note')),
+  description TEXT NOT NULL,
+  next_followup TIMESTAMPTZ,
+  followup_status VARCHAR(20)
+    CHECK (followup_status IN ('pending','completed')),
+  completed_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CHECK (
+    (next_followup IS NULL AND followup_status IS NULL)
+    OR (next_followup IS NOT NULL AND followup_status IS NOT NULL)
+  )
+);
+CREATE INDEX IF NOT EXISTS idx_client_activities_inquiry ON client_activities(inquiry_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_client_activities_agent ON client_activities(agent_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_client_activities_followups
+  ON client_activities(agent_id, followup_status, next_followup)
+  WHERE next_followup IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS lead_status_history (
+  id SERIAL PRIMARY KEY,
+  inquiry_id INT NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
+  previous_status VARCHAR(30),
+  new_status VARCHAR(30) NOT NULL
+    CHECK (new_status IN (
+      'new','assigned','contacted','interested',
+      'site_visit_scheduled','negotiation','booked','closed'
+    )),
+  updated_by INT REFERENCES users(id) ON DELETE SET NULL,
+  note TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_lead_status_history_inquiry ON lead_status_history(inquiry_id, created_at DESC);

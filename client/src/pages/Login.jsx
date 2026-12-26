@@ -11,9 +11,16 @@ export default function Login() {
 
   const submit = async (e) => {
     e.preventDefault();
+    setError("");
     try {
-      await login(form.email, form.password);
-      navigate("/");
+      const user = await login(form.email, form.password);
+      if (["content_admin", "sys_admin", "super_admin"].includes(user?.role)) {
+        navigate("/admin");
+      } else if (user?.role === "agent") {
+        navigate("/agent");
+      } else {
+        navigate("/");
+      }
     } catch (err) {
       setError(errMsg(err));
     }

@@ -1,26 +1,50 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { History, UserCheck, X } from 'lucide-react';
 import api, { errMsg } from '../api';
 import { useAuth } from '../context/AuthContext';
+import StatusBadge from '../components/StatusBadge';
+import {
+  ACTIVITY_TYPE_MAP,
+  LEAD_STATUSES,
+  formatDateTime,
+  leadStatusLabel,
+} from '../utils/crm';
 
-const MANAGERS = ['content_admin', 'sys_admin'];
-const STATUS_COLOR = { new: 'primary', contacted: 'warning', closed: 'secondary' };
-const FILTERS = ['all', 'new', 'contacted', 'closed'];
+const MANAGERS = ['content_admin', 'sys_admin', 'super_admin'];
 
 export default function AdminLeads() {
   const { user } = useAuth();
   const isManager = !!user && MANAGERS.includes(user.role);
+  const [params] = useSearchParams();
 
   const [leads, setLeads] = useState([]);
-  const [filter, setFilter] = useState('all');
+  const [projects, setProjects] = useState([]);
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [assignedFilter, setAssignedFilter] = useState('all');
+  const [projectFilter, setProjectFilter] = useState(params.get('project') || '');
   const [search, setSearch] = useState('');
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [loading, setLoading] = useState(true);
+
+  const [assignLead, setAssignLead] = useState(null);
+  const [eligibleAgents, setEligibleAgents] = useState([]);
+  const [selectedAgentId, setSelectedAgentId] = useState('');
+  const [assignNote, setAssignNote] = useState('');
+  const [assignLoading, setAssignLoading] = useState(false);
+
+  const [historyData, setHistoryData] = useState(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const { data } = await api.get('/leads');
-      setLeads(data);
+      const [leadsRes, projectsRes] = await Promise.all([
+        api.get('/leads'),
+        api.get('/projects'),
+      ]);
+      setLeads(leadsRes.data);
+      setProjects(projectsRes.data);
       setError('');
     } catch (e) {
       setError(errMsg(e));
@@ -34,9 +58,12 @@ export default function AdminLeads() {
   }, [load]);
 
   const counts = useMemo(() => {
-    const c = { all: leads.length, new: 0, contacted: 0, closed: 0 };
+    const c = { all: leads.length, unassigned: 0, assigned: 0 };
+    LEAD_STATUSES.forEach((s) => { c[s.value] = 0; });
     leads.forEach((l) => {
       c[l.status] = (c[l.status] || 0) + 1;
+      if (l.assigned_agent_id) c.assigned += 1;
+      else c.unassigned += 1;
     });
     return c;
   }, [leads]);
@@ -44,20 +71,24 @@ export default function AdminLeads() {
   const visible = useMemo(() => {
     const q = search.trim().toLowerCase();
     return leads.filter((l) => {
-      if (filter !== 'all' && l.status !== filter) return false;
+      if (statusFilter !== 'all' && l.status !== statusFilter) return false;
+      if (assignedFilter === 'unassigned' && l.assigned_agent_id) return false;
+      if (assignedFilter === 'assigned' && !l.assigned_agent_id) return false;
+      if (projectFilter && String(l.project_id || '') !== String(projectFilter)) return false;
       if (!q) return true;
-      return [l.name, l.email, l.phone, l.project_name, l.message]
+      return [l.name, l.email, l.phone, l.project_name, l.assigned_agent_name, l.message]
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(q));
     });
-  }, [leads, filter, search]);
+  }, [leads, statusFilter, assignedFilter, projectFilter, search]);
 
   const patch = async (lead, body) => {
     try {
       await api.patch(`/leads/${lead.id}`, body);
+      setNotice('Inquiry updated.');
       load();
     } catch (e) {
-      alert(errMsg(e));
+      setError(errMsg(e));
     }
   };
 
@@ -65,31 +96,102 @@ export default function AdminLeads() {
     if (!window.confirm(`Delete the inquiry from ${lead.name}?`)) return;
     try {
       await api.delete(`/leads/${lead.id}`);
+      setNotice('Inquiry deleted.');
       load();
     } catch (e) {
-      alert(errMsg(e));
+      setError(errMsg(e));
+    }
+  };
+
+  const openAssign = async (lead) => {
+    setAssignLead(lead);
+    setSelectedAgentId(lead.assigned_agent_id ? String(lead.assigned_agent_id) : '');
+    setAssignNote('');
+    setEligibleAgents([]);
+    setAssignLoading(true);
+    setError('');
+    try {
+      const { data } = await api.get(`/leads/${lead.id}/eligible-agents`);
+      setEligibleAgents(data);
+    } catch (e) {
+      setError(errMsg(e));
+    } finally {
+      setAssignLoading(false);
+    }
+  };
+
+  const submitAssign = async (event) => {
+    event.preventDefault();
+    if (!assignLead) return;
+    setAssignLoading(true);
+    setError('');
+    try {
+      await api.post(`/leads/${assignLead.id}/assign`, {
+        agent_id: selectedAgentId ? Number(selectedAgentId) : null,
+        notes: assignNote,
+      });
+      setNotice(
+        selectedAgentId
+          ? `Inquiry from ${assignLead.name} assigned successfully.`
+          : `Inquiry from ${assignLead.name} marked unassigned.`,
+      );
+      setAssignLead(null);
+      load();
+    } catch (e) {
+      setError(errMsg(e));
+    } finally {
+      setAssignLoading(false);
+    }
+  };
+
+  const openHistory = async (lead) => {
+    setHistoryLoading(true);
+    setHistoryData({ lead, status_history: [], assignments: [], activities: [] });
+    try {
+      const { data } = await api.get(`/leads/${lead.id}/history`);
+      setHistoryData(data);
+    } catch (e) {
+      setError(errMsg(e));
+      setHistoryData(null);
+    } finally {
+      setHistoryLoading(false);
     }
   };
 
   return (
     <div className="admin-shell">
-      <p className="eyebrow">Staff workspace</p>
-      <h2 className="mb-3">Inquiries (Leads)</h2>
+      <div className="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
+        <div>
+          <p className="eyebrow">CRM & Inquiries</p>
+          <h2 className="mb-1">Inquiries (Leads)</h2>
+          <p className="text-muted mb-0">
+            Manually assign project inquiries to eligible active agents and monitor status progress.
+          </p>
+        </div>
+        {isManager && (
+          <Link to="/admin/assignments" className="btn btn-outline-primary btn-sm">
+            Manage Project Agents
+          </Link>
+        )}
+      </div>
 
+      {notice && <div className="alert alert-success">{notice}</div>}
       {error && <div className="alert alert-danger">{error}</div>}
 
       <div className="row g-3 mb-4">
         {[
           ['Total', counts.all, 'dark'],
-          ['New', counts.new, 'primary'],
-          ['Contacted', counts.contacted, 'warning'],
-          ['Closed', counts.closed, 'secondary'],
+          ['Unassigned', counts.unassigned, 'danger'],
+          ['Assigned', counts.assigned, 'info'],
+          ['New Inquiry', counts.new, 'primary'],
+          ['Site Visit', counts.site_visit_scheduled, 'primary'],
+          ['Booked', counts.booked, 'success'],
         ].map(([label, n, color]) => (
-          <div className="col-6 col-md-3" key={label}>
+          <div className="col-6 col-md-4 col-lg-2" key={label}>
             <div className={`card border-${color} h-100`}>
-              <div className="card-body py-3">
+              <div className="card-body py-2 px-3">
                 <div className="text-muted small">{label}</div>
-                <div className="fs-3 fw-semibold">{n}</div>
+                <div className="fs-4 fw-semibold">{n ?? 0}</div>
               </div>
             </div>
           </div>
@@ -98,105 +200,299 @@ export default function AdminLeads() {
 
       <div className="d-flex flex-wrap gap-2 align-items-center mb-3">
         <div className="btn-group">
-          {FILTERS.map((f) => (
+          {[
+            ['all', `All (${counts.all})`],
+            ['unassigned', `Unassigned (${counts.unassigned})`],
+            ['assigned', `Assigned (${counts.assigned})`],
+          ].map(([key, label]) => (
             <button
-              key={f}
-              className={`btn btn-sm ${filter === f ? 'btn-primary' : 'btn-outline-primary'}`}
-              onClick={() => setFilter(f)}
+              key={key}
+              type="button"
+              className={`btn btn-sm ${assignedFilter === key ? 'btn-primary' : 'btn-outline-primary'}`}
+              onClick={() => setAssignedFilter(key)}
             >
-              {f[0].toUpperCase() + f.slice(1)} ({counts[f] ?? 0})
+              {label}
             </button>
           ))}
         </div>
+
+        <select
+          className="form-select form-select-sm"
+          style={{ maxWidth: 190 }}
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+        >
+          <option value="all">All statuses</option>
+          {LEAD_STATUSES.map((s) => (
+            <option key={s.value} value={s.value}>
+              {s.label} ({counts[s.value] || 0})
+            </option>
+          ))}
+        </select>
+
+        <select
+          className="form-select form-select-sm"
+          style={{ maxWidth: 200 }}
+          value={projectFilter}
+          onChange={(e) => setProjectFilter(e.target.value)}
+        >
+          <option value="">All projects</option>
+          {projects.map((p) => (
+            <option key={p.id} value={p.id}>{p.name}</option>
+          ))}
+        </select>
+
         <input
           className="form-control form-control-sm"
-          style={{ maxWidth: 280 }}
-          placeholder="Search name, phone, email, project…"
+          style={{ maxWidth: 260 }}
+          placeholder="Search client, phone, email, agent…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
       </div>
+
+      {assignLead && (
+        <div className="admin-panel mb-4 border border-success">
+          <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
+            <div>
+              <h5 className="mb-1">Assign Inquiry: {assignLead.name}</h5>
+              <small className="text-muted">
+                Project: {assignLead.project_name || 'None (unassigned inquiries without a project cannot be assigned to an agent)'}
+              </small>
+            </div>
+            <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setAssignLead(null)}>
+              <X size={15} />
+            </button>
+          </div>
+
+          {!assignLead.project_id ? (
+            <div className="alert alert-warning mb-0 mt-2">
+              This inquiry is not linked to a project and must remain unassigned.
+            </div>
+          ) : (
+            <form onSubmit={submitAssign} className="row g-3 mt-1 align-items-end">
+              <div className="col-md-5">
+                <label className="form-label small fw-semibold">Eligible Active Agent</label>
+                <select
+                  className="form-select"
+                  value={selectedAgentId}
+                  onChange={(e) => setSelectedAgentId(e.target.value)}
+                  disabled={assignLoading}
+                >
+                  <option value="">Unassigned</option>
+                  {eligibleAgents.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.username} ({a.email}) — {a.total_clients} clients
+                    </option>
+                  ))}
+                </select>
+                {!assignLoading && eligibleAgents.length === 0 && (
+                  <small className="text-danger d-block mt-1">
+                    No active agents are assigned to this project.{' '}
+                    <Link to="/admin/assignments">Assign agents first.</Link>
+                  </small>
+                )}
+              </div>
+              <div className="col-md-5">
+                <label className="form-label small fw-semibold">Assignment Note (optional)</label>
+                <input
+                  className="form-control"
+                  value={assignNote}
+                  maxLength={500}
+                  onChange={(e) => setAssignNote(e.target.value)}
+                  placeholder="e.g. Call within 2 hours"
+                />
+              </div>
+              <div className="col-md-2">
+                <button className="btn btn-primary w-100" disabled={assignLoading}>
+                  {assignLoading ? 'Saving…' : 'Save'}
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      )}
+
+      {historyData && (
+        <div className="admin-panel mb-4 border">
+          <div className="d-flex justify-content-between align-items-start gap-2 mb-3">
+            <div>
+              <h5 className="mb-1">Inquiry History: {historyData.lead.name}</h5>
+              <small className="text-muted">
+                {historyData.lead.project_name || 'No project'} · Current status:{' '}
+                <StatusBadge status={historyData.lead.status} />
+              </small>
+            </div>
+            <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setHistoryData(null)}>
+              <X size={15} /> Close
+            </button>
+          </div>
+          {historyLoading ? (
+            <p className="mb-0">Loading history…</p>
+          ) : (
+            <div className="row g-3">
+              <div className="col-md-4">
+                <h6 className="small text-uppercase text-muted">Status History</h6>
+                {historyData.status_history.length === 0 ? (
+                  <small className="text-muted">No status changes yet.</small>
+                ) : historyData.status_history.map((h) => (
+                  <div key={h.id} className="border-bottom py-2 small">
+                    <strong>{h.previous_status ? leadStatusLabel(h.previous_status) : 'Created'} → {leadStatusLabel(h.new_status)}</strong>
+                    <div className="text-muted">{h.updated_by_name || 'System'} · {formatDateTime(h.created_at)}</div>
+                    {h.note && <div>{h.note}</div>}
+                  </div>
+                ))}
+              </div>
+              <div className="col-md-4">
+                <h6 className="small text-uppercase text-muted">Assignment History</h6>
+                {historyData.assignments.length === 0 ? (
+                  <small className="text-muted">No assignment history yet.</small>
+                ) : historyData.assignments.map((a) => (
+                  <div key={a.id} className="border-bottom py-2 small">
+                    <strong>{a.previous_agent_name || 'Unassigned'} → {a.agent_name || 'Unassigned'}</strong>
+                    <div className="text-muted">By {a.assigned_by_name || 'Admin'} · {formatDateTime(a.assigned_at)}</div>
+                    {a.notes && <div>{a.notes}</div>}
+                  </div>
+                ))}
+              </div>
+              <div className="col-md-4">
+                <h6 className="small text-uppercase text-muted">Agent Activities & Follow-ups</h6>
+                {historyData.activities.length === 0 ? (
+                  <small className="text-muted">No activities logged yet.</small>
+                ) : historyData.activities.map((act) => (
+                  <div key={act.id} className="border-bottom py-2 small">
+                    <strong>{ACTIVITY_TYPE_MAP[act.activity_type] || act.activity_type}</strong> ({act.agent_name || 'Agent'})
+                    <div>{act.description}</div>
+                    <div className="text-muted">{formatDateTime(act.created_at)}</div>
+                    {act.next_followup && (
+                      <div className="text-primary">
+                        Follow-up: {formatDateTime(act.next_followup)} ({act.followup_status})
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {loading ? (
         <p>Loading…</p>
       ) : visible.length === 0 ? (
         <div className="alert alert-info">No inquiries to show.</div>
       ) : (
-        <div className="table-responsive">
-          <table className="table table-hover align-middle">
-            <thead className="table-light">
-              <tr>
-                <th>Received</th>
-                <th>Contact</th>
-                <th>Interested in</th>
-                <th style={{ minWidth: 200 }}>Message</th>
-                <th>Status</th>
-                <th style={{ minWidth: 200 }}>Notes</th>
-                {isManager && <th></th>}
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((l) => (
-                <tr key={l.id}>
-                  <td className="small text-nowrap">{new Date(l.created_at).toLocaleString()}</td>
-                  <td>
-                    <div className="fw-semibold">{l.name}</div>
-                    {l.phone && (
-                      <div className="small">
-                        <a href={`tel:${l.phone}`}>{l.phone}</a>
-                      </div>
-                    )}
-                    {l.email && (
-                      <div className="small">
-                        <a href={`mailto:${l.email}`}>{l.email}</a>
-                      </div>
-                    )}
-                  </td>
-                  <td className="small">
-                    {l.project_slug ? (
-                      <Link to={`/projects/${l.project_slug}`}>{l.project_name}</Link>
-                    ) : (
-                      '—'
-                    )}
-                    {l.plot_number && <div className="text-muted">Plot {l.plot_number}</div>}
-                  </td>
-                  <td className="small" style={{ whiteSpace: 'pre-wrap' }}>
-                    {l.message || '—'}
-                  </td>
-                  <td>
-                    <select
-                      className={`form-select form-select-sm border-${STATUS_COLOR[l.status]}`}
-                      style={{ width: 130 }}
-                      value={l.status}
-                      onChange={(e) => patch(l, { status: e.target.value })}
-                    >
-                      <option value="new">New</option>
-                      <option value="contacted">Contacted</option>
-                      <option value="closed">Closed</option>
-                    </select>
-                  </td>
-                  <td>
-                    <input
-                      className="form-control form-control-sm"
-                      defaultValue={l.notes || ''}
-                      placeholder="Add a note…"
-                      maxLength={2000}
-                      onBlur={(e) => {
-                        if (e.target.value !== (l.notes || '')) patch(l, { notes: e.target.value });
-                      }}
-                    />
-                  </td>
-                  {isManager && (
-                    <td>
-                      <button className="btn btn-sm btn-outline-danger" onClick={() => remove(l)}>
-                        Delete
-                      </button>
-                    </td>
-                  )}
+        <div className="admin-table-card">
+          <div className="table-responsive">
+            <table className="table table-hover align-middle mb-0">
+              <thead className="table-light">
+                <tr>
+                  <th>Received</th>
+                  <th>Contact</th>
+                  <th>Interested in</th>
+                  <th>Assigned Agent</th>
+                  <th>Status</th>
+                  <th style={{ minWidth: 180 }}>Notes</th>
+                  <th>Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {visible.map((l) => (
+                  <tr key={l.id}>
+                    <td className="small text-nowrap">
+                      {formatDateTime(l.created_at)}
+                      {l.next_followup && (
+                        <div className="text-primary mt-1">Follow-up: {formatDateTime(l.next_followup)}</div>
+                      )}
+                    </td>
+                    <td>
+                      <div className="fw-semibold">{l.name}</div>
+                      {l.phone && <div className="small"><a href={`tel:${l.phone}`}>{l.phone}</a></div>}
+                      {l.email && <div className="small"><a href={`mailto:${l.email}`}>{l.email}</a></div>}
+                      {l.message && <div className="small text-muted mt-1">{l.message}</div>}
+                    </td>
+                    <td className="small">
+                      {l.project_slug ? (
+                        <Link to={`/projects/${l.project_slug}`}>{l.project_name}</Link>
+                      ) : (
+                        '—'
+                      )}
+                      {l.plot_number && <div className="text-muted">Plot {l.plot_number}</div>}
+                    </td>
+                    <td className="small">
+                      {l.assigned_agent_name ? (
+                        <>
+                          <div className="fw-semibold">
+                            <Link to={`/admin/agents/${l.assigned_agent_id}`}>{l.assigned_agent_name}</Link>
+                          </div>
+                          {l.assigned_agent_active === false && (
+                            <span className="badge bg-secondary">Inactive</span>
+                          )}
+                          <div className="text-muted">{l.assigned_by_name ? `By ${l.assigned_by_name}` : ''}</div>
+                        </>
+                      ) : (
+                        <span className="badge bg-light text-dark border">Unassigned</span>
+                      )}
+                    </td>
+                    <td>
+                      <select
+                        className="form-select form-select-sm"
+                        style={{ minWidth: 165 }}
+                        value={l.status}
+                        onChange={(e) => patch(l, { status: e.target.value })}
+                      >
+                        {LEAD_STATUSES.map((s) => (
+                          <option key={s.value} value={s.value}>{s.label}</option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>
+                      <input
+                        className="form-control form-control-sm"
+                        defaultValue={l.notes || ''}
+                        placeholder="Add a note…"
+                        maxLength={2000}
+                        onBlur={(e) => {
+                          if (e.target.value !== (l.notes || '')) patch(l, { notes: e.target.value });
+                        }}
+                      />
+                    </td>
+                    <td>
+                      <div className="d-flex gap-1 flex-nowrap">
+                        {isManager && (
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
+                            onClick={() => openAssign(l)}
+                            title={l.assigned_agent_id ? 'Reassign agent' : 'Assign agent'}
+                          >
+                            <UserCheck size={14} /> {l.assigned_agent_id ? 'Reassign' : 'Assign'}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-secondary"
+                          onClick={() => openHistory(l)}
+                          title="View full history"
+                        >
+                          <History size={14} />
+                        </button>
+                        {isManager && (
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-danger"
+                            onClick={() => remove(l)}
+                          >
+                            Delete
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </div>

@@ -19,11 +19,24 @@ import AdminLeads from './pages/AdminLeads';
 import AdminDashboard from './pages/AdminDashboard';
 import AdminPlots from './pages/AdminPlots';
 import AdminProjects from './pages/AdminProjects';
+import AdminAgents from './pages/AdminAgents';
+import AdminAgentForm from './pages/AdminAgentForm';
+import AdminAgentDetails from './pages/AdminAgentDetails';
+import AdminProjectAssignments from './pages/AdminProjectAssignments';
+import AdminAgentReports from './pages/AdminAgentReports';
 import AdminLayout from './components/AdminLayout';
+import AgentLayout from './components/AgentLayout';
+import AgentDashboard from './pages/AgentDashboard';
+import AgentProjects from './pages/AgentProjects';
+import AgentClients from './pages/AgentClients';
+import AgentClientDetail from './pages/AgentClientDetail';
+import AgentFollowups from './pages/AgentFollowups';
+import AgentActivityHistory from './pages/AgentActivityHistory';
+import AgentProfile from './pages/AgentProfile';
 import WebsiteTranslator from './components/WebsiteTranslator';
 
-const MANAGERS = ['content_admin', 'sys_admin'];
-const STAFF = ['sales', 'content_admin', 'sys_admin'];
+const MANAGERS = ['content_admin', 'sys_admin', 'super_admin'];
+const AGENT = ['agent'];
 
 function NotFound() {
   return (
@@ -37,7 +50,8 @@ function NotFound() {
 
 export default function App() {
   const location = useLocation();
-  const isAdminRoute = location.pathname.startsWith('/admin');
+  const isWorkspaceRoute =
+    location.pathname.startsWith('/admin') || location.pathname.startsWith('/agent');
 
   useEffect(() => {
     if (!location.hash) return;
@@ -51,49 +65,66 @@ export default function App() {
   return (
     <>
       <WebsiteTranslator />
-      {!isAdminRoute && <Navbar />}
-      {isAdminRoute ? (
+      {!isWorkspaceRoute && <Navbar />}
+      {isWorkspaceRoute ? (
         <Routes>
           <Route path="/admin" element={<ProtectedRoute roles={MANAGERS}><AdminLayout /></ProtectedRoute>}>
             <Route index element={<AdminDashboard />} />
             <Route path="plots" element={<AdminPlots />} />
             <Route path="projects" element={<AdminProjects />} />
             <Route path="leads" element={<AdminLeads />} />
+            <Route path="agents" element={<AdminAgents />} />
+            <Route path="agents/new" element={<AdminAgentForm />} />
+            <Route path="agents/:id" element={<AdminAgentDetails />} />
+            <Route path="agents/:id/edit" element={<AdminAgentForm />} />
+            <Route path="assignments" element={<AdminProjectAssignments />} />
+            <Route path="reports" element={<AdminAgentReports />} />
+          </Route>
+          <Route path="/agent" element={<ProtectedRoute roles={AGENT}><AgentLayout /></ProtectedRoute>}>
+            <Route index element={<AgentDashboard />} />
+            <Route path="projects" element={<AgentProjects />} />
+            <Route path="clients" element={<AgentClients />} />
+            <Route path="clients/:id" element={<AgentClientDetail />} />
+            <Route path="followups" element={<AgentFollowups />} />
+            <Route path="activities" element={<AgentActivityHistory />} />
+            <Route path="profile" element={<AgentProfile />} />
           </Route>
         </Routes>
-      ) : <main className="flex-grow-1">
-        <div className="container py-4">
-          <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
+      ) : (
+        <main className="flex-grow-1">
+          <div className="container py-4">
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/login" element={<Login />} />
+              <Route path="/register" element={<Register />} />
 
-          <Route path="/projects" element={<Projects />} />
-          <Route
-            path="/projects/add"
-            element={<ProtectedRoute roles={MANAGERS}><AddProject /></ProtectedRoute>}
-          />
-          <Route path="/projects/:slug" element={<ProjectDetail />} />
-          <Route
-            path="/projects/:slug/edit"
-            element={<ProtectedRoute roles={MANAGERS}><EditProject /></ProtectedRoute>}
-          />
-          <Route
-            path="/projects/:slug/add-plot"
-            element={<ProtectedRoute roles={MANAGERS}><AddPlot /></ProtectedRoute>}
-          />
-          <Route
-            path="/projects/:slug/plots/:plotId/edit"
-            element={<ProtectedRoute roles={MANAGERS}><EditPlot /></ProtectedRoute>}
-          />
+              <Route path="/projects" element={<Projects />} />
+              <Route
+                path="/projects/add"
+                element={<ProtectedRoute roles={MANAGERS}><AddProject /></ProtectedRoute>}
+              />
+              <Route path="/projects/:slug" element={<ProjectDetail />} />
+              <Route
+                path="/projects/:slug/edit"
+                element={<ProtectedRoute roles={MANAGERS}><EditProject /></ProtectedRoute>}
+              />
+              <Route
+                path="/projects/:slug/add-plot"
+                element={<ProtectedRoute roles={MANAGERS}><AddPlot /></ProtectedRoute>}
+              />
+              <Route
+                path="/projects/:slug/plots/:plotId/edit"
+                element={<ProtectedRoute roles={MANAGERS}><EditPlot /></ProtectedRoute>}
+              />
 
-          <Route path="/plots" element={<Plots />} />
+              <Route path="/plots" element={<Plots />} />
 
-          <Route path="*" element={<NotFound />} />
-          </Routes>
-        </div>
-      </main>}
-      {!isAdminRoute && <Footer />}
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </div>
+        </main>
+      )}
+      {!isWorkspaceRoute && <Footer />}
     </>
   );
 }

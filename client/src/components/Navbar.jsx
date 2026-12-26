@@ -5,7 +5,7 @@ import logo from "../assets/RCPDL.png";
 import { useLanguage } from "../context/LanguageContext";
 
 export default function Navbar() {
-  const { user, logout, isManager } = useAuth();
+  const { user, logout, isManager, isAgent } = useAuth();
   const { isBangla, toggleLanguage } = useLanguage();
   const location = useLocation();
   const navigate = useNavigate();
@@ -32,6 +32,21 @@ export default function Navbar() {
         {isBangla ? "জিজ্ঞাসা" : "Inquiries"}
       </Link>
     </>
+  ) : isAgent ? (
+    <>
+      <Link to="/agent" onClick={close}>
+        {isBangla ? "এজেন্ট ড্যাশবোর্ড" : "Agent Dashboard"}
+      </Link>
+      <Link to="/agent/projects" onClick={close}>
+        {isBangla ? "আমার প্রকল্প" : "My Projects"}
+      </Link>
+      <Link to="/agent/clients" onClick={close}>
+        {isBangla ? "আমার ক্লায়েন্ট" : "My Clients"}
+      </Link>
+      <Link to="/agent/followups" onClick={close}>
+        {isBangla ? "ফলো-আপ" : "Follow-ups"}
+      </Link>
+    </>
   ) : (
     <>
       <Link to="/" onClick={close}>
@@ -56,7 +71,7 @@ export default function Navbar() {
       <div className="container nav-shell">
         <Link
           className="navbar-brand"
-          to={isManager ? "/admin" : "/"}
+          to={isManager ? "/admin" : isAgent ? "/agent" : "/"}
           onClick={close}
         >
           <img src={logo} alt="RC Property Development Ltd." />
