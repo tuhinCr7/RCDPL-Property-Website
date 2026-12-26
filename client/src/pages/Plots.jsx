@@ -240,16 +240,17 @@ export default function Plots() {
               <th>Price</th>
               <th>Facing</th>
               <th>Status</th>
+              <th aria-label="Action" />
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan="6">Loading plots…</td>
+                <td colSpan="7">Loading plots…</td>
               </tr>
             ) : plots.length === 0 ? (
               <tr>
-                <td colSpan="6">
+                <td colSpan="7">
                   {error
                     ? "Could not load plots. Please try again."
                     : "No plots match your filters."}
@@ -269,6 +270,16 @@ export default function Plots() {
                   <td className="text-capitalize">{p.facing}</td>
                   <td>
                     <StatusBadge status={p.status} />
+                  </td>
+                  <td className="text-end">
+                    {p.status !== "sold" && (
+                      <Link
+                        className="btn btn-sm btn-outline-success"
+                        to={`/projects/${p.project_slug}?plot=${p.id}#enquiry`}
+                      >
+                        Enquire
+                      </Link>
+                    )}
                   </td>
                 </tr>
               ))

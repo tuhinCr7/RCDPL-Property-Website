@@ -7,12 +7,12 @@ import {
   Ruler,
   Send,
 } from "lucide-react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import api, { assetUrl, errMsg } from "../api";
 import { useAuth } from "../context/AuthContext";
 import StatusBadge from "../components/StatusBadge";
 import PlotStatusSelect from "../components/PlotStatusSelect";
-import InquiryForm from "../components/InquiryForm";
+import InquirySection from "../components/InquirySection";
 import ProjectGallery from "../components/ProjectGallery";
 
 const MANAGERS = ["content_admin", "sys_admin"];
@@ -27,6 +27,7 @@ const money = (value) =>
 
 export default function ProjectDetail() {
   const { slug } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
   const isManager = !!user && MANAGERS.includes(user.role);
@@ -35,7 +36,14 @@ export default function ProjectDetail() {
   const [plots, setPlots] = useState([]);
   const [error, setError] = useState("");
   const [galleryNotice, setGalleryNotice] = useState("");
-  const [selectedPlotId, setSelectedPlotId] = useState("");
+  const [selectedPlotId, setSelectedPlotId] = useState(
+    () => searchParams.get("plot") || "",
+  );
+
+  useEffect(() => {
+    const plotParam = searchParams.get("plot");
+    if (plotParam) setSelectedPlotId(plotParam);
+  }, [searchParams]);
   const load = useCallback(async () => {
     try {
       const { data } = await api.get(`/projects/${slug}`);
@@ -295,19 +303,14 @@ export default function ProjectDetail() {
           </div>
         )}
       </section>
-      <div id="enquiry" className="project-enquiry">
-        <p className="catalog-kicker">Speak with our team</p>
-        <h2>Request information</h2>
-        <p>
-          Interested in {project.name}? Leave your details and our team will
-          contact you.
-        </p>
-        <InquiryForm
-          project={project}
-          plots={plots}
-          selectedPlotId={selectedPlotId}
-        />
-      </div>
+      <InquirySection
+        id="enquiry"
+        project={project}
+        plots={plots}
+        selectedPlotId={selectedPlotId}
+        eyebrowEn="Speak with our team"
+        eyebrowBn="আমাদের দলের সাথে কথা বলুন"
+      />
     </section>
   );
 }

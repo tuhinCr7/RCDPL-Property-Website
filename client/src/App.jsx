@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Routes, Route, Link, useLocation } from 'react-router-dom';
+import { Phone } from 'lucide-react';
 
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
@@ -11,6 +12,7 @@ import Register from './pages/Register';
 import Projects from './pages/Projects';
 import ProjectDetail from './pages/ProjectDetail';
 import Plots from './pages/Plots';
+import Contact from './pages/Contact';
 import AddProject from './pages/AddProject';
 import AddPlot from './pages/AddPlot';
 import EditProject from './pages/EditProject';
@@ -52,6 +54,7 @@ export default function App() {
   const location = useLocation();
   const isWorkspaceRoute =
     location.pathname.startsWith('/admin') || location.pathname.startsWith('/agent');
+  const isHomeRoute = location.pathname === '/';
 
   useEffect(() => {
     if (!location.hash) return;
@@ -92,7 +95,7 @@ export default function App() {
         </Routes>
       ) : (
         <main className="flex-grow-1">
-          <div className="container py-4">
+          <div className={isHomeRoute ? '' : 'container py-4'}>
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/login" element={<Login />} />
@@ -118,6 +121,7 @@ export default function App() {
               />
 
               <Route path="/plots" element={<Plots />} />
+              <Route path="/contact" element={<Contact />} />
 
               <Route path="*" element={<NotFound />} />
             </Routes>
@@ -125,6 +129,16 @@ export default function App() {
         </main>
       )}
       {!isWorkspaceRoute && <Footer />}
+      {!isWorkspaceRoute && (
+        <a
+          className="rc-float-contact"
+          href="tel:+88028833232"
+          aria-label="Call RCPDL Sales Office at +88-02-8833232"
+        >
+          <Phone size={15} aria-hidden="true" />
+          <span>Sales Office</span>
+        </a>
+      )}
     </>
   );
 }

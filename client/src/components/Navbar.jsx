@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import logo from "../assets/RCPDL.png";
@@ -10,13 +10,26 @@ export default function Navbar() {
   const location = useLocation();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+
+  const isHome = location.pathname === "/";
+  const transparent = isHome && !scrolled && !open;
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 36);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
   const close = () => setOpen(false);
-  const scrollToLocations = () => {
+  const scrollToSection = (id) => () => {
     close();
     if (location.pathname === "/") {
-      document.getElementById("locations")?.scrollIntoView({ behavior: "smooth" });
+      document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
     }
   };
+
   const links = isManager ? (
     <>
       <Link to="/admin" onClick={close}>
@@ -52,22 +65,26 @@ export default function Navbar() {
       <Link to="/" onClick={close}>
         {isBangla ? "হোম" : "Home"}
       </Link>
+      <Link to="/#about" onClick={scrollToSection("about")}>
+        {isBangla ? "আমাদের সম্পর্কে" : "About Us"}
+      </Link>
+      <Link to="/projects" onClick={close}>
+        {isBangla ? "প্রকল্পসমূহ" : "Projects"}
+      </Link>
       <Link to="/plots" onClick={close}>
         {isBangla ? "উপলব্ধ প্লট" : "Available Plots"}
       </Link>
-      <Link to="/projects" onClick={close}>
-        {isBangla ? "প্রকল্পসমূহ" : "Our Projects"}
+      <Link to="/#gallery" onClick={scrollToSection("gallery")}>
+        {isBangla ? "গ্যালারি" : "Gallery"}
       </Link>
-      <Link to="/#locations" onClick={scrollToLocations}>
-        {isBangla ? "লোকেশন" : "Locations"}
-      </Link>
-      <a href="#contact" onClick={close}>
+      <Link to="/contact" onClick={close}>
         {isBangla ? "যোগাযোগ" : "Contact"}
-      </a>
+      </Link>
     </>
   );
+
   return (
-    <nav className="rc-navbar">
+    <nav className={`rc-navbar ${transparent ? "is-transparent" : "is-scrolled"}`}>
       <div className="container nav-shell">
         <Link
           className="navbar-brand"
@@ -120,11 +137,11 @@ export default function Navbar() {
                   {isBangla ? "লগইন" : "Login"}
                 </Link>
                 <Link
-                  to="/register"
+                  to="/contact"
                   onClick={close}
                   className="btn btn-gold btn-sm"
                 >
-                  {isBangla ? "নিবন্ধন" : "Register"}
+                  {isBangla ? "যোগাযোগ করুন" : "Contact Us"}
                 </Link>
               </>
             )}

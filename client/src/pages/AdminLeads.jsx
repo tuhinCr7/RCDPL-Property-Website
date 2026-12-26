@@ -159,103 +159,106 @@ export default function AdminLeads() {
   };
 
   return (
-    <div className="admin-shell">
-      <div className="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-3">
+    <div className="admin-shell rc-leads-page">
+      <header className="admin-page-header">
         <div>
           <p className="eyebrow">CRM & Inquiries</p>
-          <h2 className="mb-1">Inquiries (Leads)</h2>
-          <p className="text-muted mb-0">
-            Manually assign project inquiries to eligible active agents and monitor status progress.
+          <h1>Inquiries (Leads)</h1>
+          <p>
+            Review incoming inquiries, assign eligible project agents manually, and monitor every stage.
           </p>
         </div>
         {isManager && (
-          <Link to="/admin/assignments" className="btn btn-outline-primary btn-sm">
+          <Link to="/admin/assignments" className="btn btn-outline-primary">
             Manage Project Agents
           </Link>
         )}
-      </div>
+      </header>
 
       {notice && <div className="alert alert-success">{notice}</div>}
       {error && <div className="alert alert-danger">{error}</div>}
 
-      <div className="row g-3 mb-4">
+      <div className="rc-leads-kpis">
         {[
-          ['Total', counts.all, 'dark'],
-          ['Unassigned', counts.unassigned, 'danger'],
-          ['Assigned', counts.assigned, 'info'],
-          ['New Inquiry', counts.new, 'primary'],
-          ['Site Visit', counts.site_visit_scheduled, 'primary'],
-          ['Booked', counts.booked, 'success'],
-        ].map(([label, n, color]) => (
-          <div className="col-6 col-md-4 col-lg-2" key={label}>
-            <div className={`card border-${color} h-100`}>
-              <div className="card-body py-2 px-3">
-                <div className="text-muted small">{label}</div>
-                <div className="fs-4 fw-semibold">{n ?? 0}</div>
-              </div>
-            </div>
-          </div>
+          ['Total Inquiries', counts.all, 'neutral'],
+          ['Unassigned', counts.unassigned, 'gold'],
+          ['Assigned', counts.assigned, 'green'],
+          ['New Inquiry', counts.new, 'green'],
+          ['Site Visits', counts.site_visit_scheduled, 'neutral'],
+          ['Booked', counts.booked, 'green'],
+        ].map(([label, n, tone]) => (
+          <article className={`rc-leads-kpi rc-leads-kpi-${tone}`} key={label}>
+            <span>{label}</span>
+            <strong>{n ?? 0}</strong>
+          </article>
         ))}
       </div>
 
-      <div className="d-flex flex-wrap gap-2 align-items-center mb-3">
-        <div className="btn-group">
-          {[
-            ['all', `All (${counts.all})`],
-            ['unassigned', `Unassigned (${counts.unassigned})`],
-            ['assigned', `Assigned (${counts.assigned})`],
-          ].map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              className={`btn btn-sm ${assignedFilter === key ? 'btn-primary' : 'btn-outline-primary'}`}
-              onClick={() => setAssignedFilter(key)}
+      <section className="admin-table-card rc-leads-toolbar-card">
+        <div className="rc-leads-toolbar">
+          <div className="rc-leads-tabs" role="tablist" aria-label="Assignment filter">
+            {[
+              ['all', `All (${counts.all})`],
+              ['unassigned', `Unassigned (${counts.unassigned})`],
+              ['assigned', `Assigned (${counts.assigned})`],
+            ].map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={assignedFilter === key}
+                className={assignedFilter === key ? 'is-active' : ''}
+                onClick={() => setAssignedFilter(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="rc-leads-filters">
+            <select
+              className="form-select form-select-sm"
+              aria-label="Filter by status"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
             >
-              {label}
-            </button>
-          ))}
+              <option value="all">All statuses</option>
+              {LEAD_STATUSES.map((s) => (
+                <option key={s.value} value={s.value}>
+                  {s.label} ({counts[s.value] || 0})
+                </option>
+              ))}
+            </select>
+
+            <select
+              className="form-select form-select-sm"
+              aria-label="Filter by project"
+              value={projectFilter}
+              onChange={(e) => setProjectFilter(e.target.value)}
+            >
+              <option value="">All projects</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>{p.name}</option>
+              ))}
+            </select>
+
+            <input
+              className="form-control form-control-sm"
+              aria-label="Search inquiries"
+              placeholder="Search client, phone, email, agent…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
         </div>
-
-        <select
-          className="form-select form-select-sm"
-          style={{ maxWidth: 190 }}
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-        >
-          <option value="all">All statuses</option>
-          {LEAD_STATUSES.map((s) => (
-            <option key={s.value} value={s.value}>
-              {s.label} ({counts[s.value] || 0})
-            </option>
-          ))}
-        </select>
-
-        <select
-          className="form-select form-select-sm"
-          style={{ maxWidth: 200 }}
-          value={projectFilter}
-          onChange={(e) => setProjectFilter(e.target.value)}
-        >
-          <option value="">All projects</option>
-          {projects.map((p) => (
-            <option key={p.id} value={p.id}>{p.name}</option>
-          ))}
-        </select>
-
-        <input
-          className="form-control form-control-sm"
-          style={{ maxWidth: 260 }}
-          placeholder="Search client, phone, email, agent…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-      </div>
+      </section>
 
       {assignLead && (
-        <div className="admin-panel mb-4 border border-success">
-          <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
+        <div className="rc-leads-drawer">
+          <div className="rc-leads-drawer-head">
             <div>
-              <h5 className="mb-1">Assign Inquiry: {assignLead.name}</h5>
+              <p className="eyebrow mb-1">Manual Agent Assignment</p>
+              <h5 className="mb-1">{assignLead.name}</h5>
               <small className="text-muted">
                 Project: {assignLead.project_name || 'None (unassigned inquiries without a project cannot be assigned to an agent)'}
               </small>
@@ -314,10 +317,11 @@ export default function AdminLeads() {
       )}
 
       {historyData && (
-        <div className="admin-panel mb-4 border">
-          <div className="d-flex justify-content-between align-items-start gap-2 mb-3">
+        <div className="rc-leads-drawer">
+          <div className="rc-leads-drawer-head mb-3">
             <div>
-              <h5 className="mb-1">Inquiry History: {historyData.lead.name}</h5>
+              <p className="eyebrow mb-1">Lead Details & Audit Trail</p>
+              <h5 className="mb-1">{historyData.lead.name}</h5>
               <small className="text-muted">
                 {historyData.lead.project_name || 'No project'} · Current status:{' '}
                 <StatusBadge status={historyData.lead.status} />
@@ -332,11 +336,11 @@ export default function AdminLeads() {
           ) : (
             <div className="row g-3">
               <div className="col-md-4">
-                <h6 className="small text-uppercase text-muted">Status History</h6>
+                <h6 className="rc-leads-col-title">Status History</h6>
                 {historyData.status_history.length === 0 ? (
                   <small className="text-muted">No status changes yet.</small>
                 ) : historyData.status_history.map((h) => (
-                  <div key={h.id} className="border-bottom py-2 small">
+                  <div key={h.id} className="rc-leads-timeline-item">
                     <strong>{h.previous_status ? leadStatusLabel(h.previous_status) : 'Created'} → {leadStatusLabel(h.new_status)}</strong>
                     <div className="text-muted">{h.updated_by_name || 'System'} · {formatDateTime(h.created_at)}</div>
                     {h.note && <div>{h.note}</div>}
@@ -344,11 +348,11 @@ export default function AdminLeads() {
                 ))}
               </div>
               <div className="col-md-4">
-                <h6 className="small text-uppercase text-muted">Assignment History</h6>
+                <h6 className="rc-leads-col-title">Assignment History</h6>
                 {historyData.assignments.length === 0 ? (
                   <small className="text-muted">No assignment history yet.</small>
                 ) : historyData.assignments.map((a) => (
-                  <div key={a.id} className="border-bottom py-2 small">
+                  <div key={a.id} className="rc-leads-timeline-item">
                     <strong>{a.previous_agent_name || 'Unassigned'} → {a.agent_name || 'Unassigned'}</strong>
                     <div className="text-muted">By {a.assigned_by_name || 'Admin'} · {formatDateTime(a.assigned_at)}</div>
                     {a.notes && <div>{a.notes}</div>}
@@ -356,11 +360,11 @@ export default function AdminLeads() {
                 ))}
               </div>
               <div className="col-md-4">
-                <h6 className="small text-uppercase text-muted">Agent Activities & Follow-ups</h6>
+                <h6 className="rc-leads-col-title">Agent Activities & Follow-ups</h6>
                 {historyData.activities.length === 0 ? (
                   <small className="text-muted">No activities logged yet.</small>
                 ) : historyData.activities.map((act) => (
-                  <div key={act.id} className="border-bottom py-2 small">
+                  <div key={act.id} className="rc-leads-timeline-item">
                     <strong>{ACTIVITY_TYPE_MAP[act.activity_type] || act.activity_type}</strong> ({act.agent_name || 'Agent'})
                     <div>{act.description}</div>
                     <div className="text-muted">{formatDateTime(act.created_at)}</div>
@@ -378,18 +382,18 @@ export default function AdminLeads() {
       )}
 
       {loading ? (
-        <p>Loading…</p>
+        <div className="admin-panel">Loading inquiries…</div>
       ) : visible.length === 0 ? (
-        <div className="alert alert-info">No inquiries to show.</div>
+        <div className="admin-panel text-muted">No inquiries match your current filters.</div>
       ) : (
         <div className="admin-table-card">
           <div className="table-responsive">
-            <table className="table table-hover align-middle mb-0">
-              <thead className="table-light">
+            <table className="table admin-table align-middle mb-0 rc-leads-table">
+              <thead>
                 <tr>
-                  <th>Received</th>
-                  <th>Contact</th>
-                  <th>Interested in</th>
+                  <th>Date</th>
+                  <th>Client & Message</th>
+                  <th>Project / Plot</th>
                   <th>Assigned Agent</th>
                   <th>Status</th>
                   <th style={{ minWidth: 180 }}>Notes</th>
@@ -400,44 +404,46 @@ export default function AdminLeads() {
                 {visible.map((l) => (
                   <tr key={l.id}>
                     <td className="small text-nowrap">
-                      {formatDateTime(l.created_at)}
+                      <strong>{formatDateTime(l.created_at)}</strong>
                       {l.next_followup && (
-                        <div className="text-primary mt-1">Follow-up: {formatDateTime(l.next_followup)}</div>
+                        <small className="text-primary mt-1 d-block">
+                          Follow-up: {formatDateTime(l.next_followup)}
+                        </small>
                       )}
                     </td>
                     <td>
-                      <div className="fw-semibold">{l.name}</div>
-                      {l.phone && <div className="small"><a href={`tel:${l.phone}`}>{l.phone}</a></div>}
-                      {l.email && <div className="small"><a href={`mailto:${l.email}`}>{l.email}</a></div>}
-                      {l.message && <div className="small text-muted mt-1">{l.message}</div>}
+                      <strong className="rc-leads-client-name">{l.name}</strong>
+                      {l.phone && <small><a href={`tel:${l.phone}`}>{l.phone}</a></small>}
+                      {l.email && <small><a href={`mailto:${l.email}`}>{l.email}</a></small>}
+                      {l.message && <p className="rc-leads-message">{l.message}</p>}
                     </td>
                     <td className="small">
                       {l.project_slug ? (
-                        <Link to={`/projects/${l.project_slug}`}>{l.project_name}</Link>
+                        <Link to={`/projects/${l.project_slug}`}><strong>{l.project_name}</strong></Link>
                       ) : (
-                        '—'
+                        <span className="text-muted">General inquiry</span>
                       )}
-                      {l.plot_number && <div className="text-muted">Plot {l.plot_number}</div>}
+                      {l.plot_number && <small className="d-block">Plot {l.plot_number}</small>}
                     </td>
                     <td className="small">
                       {l.assigned_agent_name ? (
                         <>
-                          <div className="fw-semibold">
+                          <strong>
                             <Link to={`/admin/agents/${l.assigned_agent_id}`}>{l.assigned_agent_name}</Link>
-                          </div>
+                          </strong>
                           {l.assigned_agent_active === false && (
-                            <span className="badge bg-secondary">Inactive</span>
+                            <span className="badge bg-secondary ms-1">Inactive</span>
                           )}
-                          <div className="text-muted">{l.assigned_by_name ? `By ${l.assigned_by_name}` : ''}</div>
+                          <small className="d-block">{l.assigned_by_name ? `By ${l.assigned_by_name}` : ''}</small>
                         </>
                       ) : (
-                        <span className="badge bg-light text-dark border">Unassigned</span>
+                        <span className="rc-leads-unassigned">Unassigned</span>
                       )}
                     </td>
                     <td>
                       <select
-                        className="form-select form-select-sm"
-                        style={{ minWidth: 165 }}
+                        className="form-select form-select-sm rc-leads-status-select"
+                        aria-label={`Status for ${l.name}`}
                         value={l.status}
                         onChange={(e) => patch(l, { status: e.target.value })}
                       >

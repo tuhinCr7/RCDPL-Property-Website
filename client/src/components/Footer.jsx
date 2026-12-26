@@ -1,61 +1,95 @@
 import { Link } from 'react-router-dom';
+import { Mail, MapPin, Phone } from 'lucide-react';
 import logo from '../assets/RCPDL.png';
+import { useLanguage } from '../context/LanguageContext';
 
 const OFFICES = [
-  { name: 'Corporate Office', address: 'House# 05, Flat# C-4 & C-5, Road# 21, Gulshan-1, Dhaka-1212, Bangladesh', phone: '+88-02-226600699', email: 'realcapita89@gmail.com' },
-  { name: 'Sales Office', address: 'Level-19, Nafi Tower, 53, Gulshan-Avenue, Gulshan-1, Dhaka-1212, Bangladesh', phone: '+88-02-8833232', email: 'realcapita54@gmail.com' },
+  {
+    nameEn: 'Corporate Office',
+    nameBn: 'কর্পোরেট অফিস',
+    address: 'House# 05, Flat# C-4 & C-5, Road# 21, Gulshan-1, Dhaka-1212, Bangladesh',
+    phone: '+88-02-226600699',
+    email: 'realcapita89@gmail.com',
+  },
+  {
+    nameEn: 'Sales Office',
+    nameBn: 'সেলস অফিস',
+    address: 'Level-19, Nafi Tower, 53, Gulshan-Avenue, Gulshan-1, Dhaka-1212, Bangladesh',
+    phone: '+88-02-8833232',
+    email: 'realcapita54@gmail.com',
+  },
 ];
 
 export default function Footer() {
+  const { isBangla } = useLanguage();
+  const year = new Date().getFullYear();
+
   return (
-    <footer id="contact" className="rc-footer mt-5 pt-5 pb-3">
+    <footer id="contact" className="rc-footer-lux" data-no-translate>
       <div className="container">
-        <div className="row g-4">
-          {/* Brand */}
-          <div id="about" className="col-lg-4 col-md-6">
+        <div className="rc-footer-grid">
+          <div className="rc-footer-brand">
             <img
               src={logo}
               alt="RC Property Development Ltd."
-              style={{ height: 40, width: 'auto' }}
-              className="mb-3"
+              className="rc-footer-logo"
             />
-            <p className="text-muted mb-0">Land RPCDL is a notable enterprise project under Real Capita Group, focused on location strength, planning quality, and long-term development value.</p>
+            <p>
+              {isBangla
+                ? 'রিয়েল ক্যাপিটা গ্রুপের একটি উল্লেখযোগ্য উদ্যোগ হিসেবে RC Property Development Ltd. সেরা লোকেশন, সুপরিকল্পিত নকশা এবং দীর্ঘমেয়াদি মূল্যের ওপর গুরুত্ব দেয়।'
+                : 'A notable enterprise under Real Capita Group, focused on location strength, thoughtful planning, and enduring property value.'}
+            </p>
           </div>
 
-          {/* Explore */}
-          <div className="col-lg-2 col-6 col-md-3">
-            <h6 className="rc-footer-title">Explore</h6>
-            <ul className="list-unstyled mb-0">
-              <li><Link to="/" className="rc-footer-link">Home</Link></li>
-              <li><Link to="/projects" className="rc-footer-link">Projects</Link></li>
-              <li><Link to="/plots" className="rc-footer-link">Available Plots</Link></li>
+          <div>
+            <h6>{isBangla ? 'নেভিগেশন' : 'Explore'}</h6>
+            <ul>
+              <li><Link to="/">{isBangla ? 'হোম' : 'Home'}</Link></li>
+              <li><Link to="/#about">{isBangla ? 'আমাদের সম্পর্কে' : 'About Us'}</Link></li>
+              <li><Link to="/projects">{isBangla ? 'প্রকল্পসমূহ' : 'Projects'}</Link></li>
+              <li><Link to="/plots">{isBangla ? 'উপলব্ধ প্লট' : 'Available Plots'}</Link></li>
+              <li><Link to="/#gallery">{isBangla ? 'গ্যালারি' : 'Gallery'}</Link></li>
+              <li><Link to="/contact">{isBangla ? 'যোগাযোগ ও অনুসন্ধান' : 'Contact & Inquiry'}</Link></li>
             </ul>
           </div>
 
-          {/* Account */}
-          <div className="col-lg-2 col-6 col-md-3">
-            <h6 className="rc-footer-title">Account</h6>
-            <ul className="list-unstyled mb-0">
-              <li><Link to="/login" className="rc-footer-link">Login</Link></li>
-              <li><Link to="/register" className="rc-footer-link">Register</Link></li>
+          <div>
+            <h6>{isBangla ? 'অ্যাকাউন্ট' : 'Account'}</h6>
+            <ul>
+              <li><Link to="/login">{isBangla ? 'লগইন' : 'Login'}</Link></li>
+              <li><Link to="/register">{isBangla ? 'নিবন্ধন' : 'Register'}</Link></li>
             </ul>
           </div>
 
-          {/* Contact */}
-          <div className="col-lg-4 col-md-6">
-            <h6 className="rc-footer-title">Contact Information</h6>
-            <div className="text-muted rc-footer-offices">
-              {OFFICES.map((office) => <div key={office.name}><strong>{office.name}</strong><p>📍 {office.address}</p><p>📞 <a href={`tel:${office.phone.replace(/[^+\d]/g, '')}`} className="rc-footer-link">{office.phone}</a></p><p>✉️ <a href={`mailto:${office.email}`} className="rc-footer-link">{office.email}</a></p></div>)}
+          <div className="rc-footer-contact-col">
+            <h6>{isBangla ? 'যোগাযোগের তথ্য' : 'Contact Information'}</h6>
+            <div className="rc-footer-office-list">
+              {OFFICES.map((office) => (
+                <div className="rc-footer-office" key={office.email}>
+                  <strong>{isBangla ? office.nameBn : office.nameEn}</strong>
+                  <span>
+                    <MapPin size={14} aria-hidden="true" />
+                    <span>{office.address}</span>
+                  </span>
+                  <a href={`tel:${office.phone.replace(/[^+\d]/g, '')}`}>
+                    <Phone size={14} aria-hidden="true" />
+                    <span>{office.phone}</span>
+                  </a>
+                  <a href={`mailto:${office.email}`}>
+                    <Mail size={14} aria-hidden="true" />
+                    <span>{office.email}</span>
+                  </a>
+                </div>
+              ))}
             </div>
           </div>
         </div>
 
-        <hr className="mt-4" />
-        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
-          <small className="text-muted">
-            © {new Date().getFullYear()} Real Capita Group. All rights reserved.
+        <div className="rc-footer-bottom">
+          <small>
+            © {year} RC Property Development Ltd. · Real Capita Group.{' '}
+            {isBangla ? 'সর্বস্বত্ব সংরক্ষিত।' : 'All rights reserved.'}
           </small>
-          {/* Add Privacy Policy / Terms links here once those pages exist (PG-14, PG-15) */}
         </div>
       </div>
     </footer>
