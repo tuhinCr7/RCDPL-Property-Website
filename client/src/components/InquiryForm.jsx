@@ -257,6 +257,7 @@ export default function InquiryForm({
           : null;
       const plotId = selectedPlot ? Number(selectedPlot.id) : null;
 
+      // API call: POST /api/leads -> server/routes/leads/public.js; validate and save a public inquiry.
       const { data } = await api.post('/leads', {
         name: form.name.trim(),
         phone: form.phone.trim(),

@@ -24,6 +24,7 @@ export default function EditPlot() {
       const form = new FormData();
       Object.entries(values).forEach(([key, value]) => form.append(key, value));
       galleryFiles.forEach((file) => form.append("images", file));
+      // API call: PUT /api/plots/{plotId} -> server/routes/manage.js; read or update a plot and its images.
       await api.put(`/plots/${plotId}`, form);
       navigate(`/projects/${slug}`);
     } catch (e) {

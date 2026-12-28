@@ -9,6 +9,7 @@ export default function PlotStatusSelect({ plot, onChanged }) {
   const change = async (e) => {
     setBusy(true);
     try {
+      // API call: PATCH /api/plots/{plot.id}/status -> server/routes/manage.js; change plot availability status.
       await api.patch(`/plots/${plot.id}/status`, { status: e.target.value });
       onChanged && onChanged();
     } catch (err) {

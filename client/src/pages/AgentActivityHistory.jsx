@@ -13,6 +13,7 @@ export default function AgentActivityHistory() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
+      // API call: GET /api/agent/activities -> server/routes/agentPortal.js; read or update the signed-in agent CRM records.
       const { data } = await api.get('/agent/activities', { params: type ? { type } : {} });
       setItems(data);
       setError('');

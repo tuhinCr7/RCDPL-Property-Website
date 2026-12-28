@@ -1,5 +1,7 @@
 import axios from "axios";
 
+// Shared Axios client for every browser-to-Express API request.
+// The request interceptor below adds the saved JWT; assetUrl resolves API-hosted uploads.
 const apiBaseUrl = (import.meta.env.VITE_API_URL || "/api").replace(/\/$/, "");
 const assetBaseUrl = apiBaseUrl.endsWith("/api")
   ? apiBaseUrl.slice(0, -4)

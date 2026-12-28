@@ -46,6 +46,7 @@ export default function ProjectDetail() {
   }, [searchParams]);
   const load = useCallback(async () => {
     try {
+      // API call: GET /api/projects/{slug} -> server/routes/projects.js; fetch the public project list or a project detail record.
       const { data } = await api.get(`/projects/${slug}`);
       const item = data.project ?? data;
       setProject(item);
@@ -72,6 +73,7 @@ export default function ProjectDetail() {
     )
       return;
     try {
+      // API call: DELETE /api/projects/{slug} -> server/routes/projects.js; delete a project.
       await api.delete(`/projects/${slug}`);
       navigate("/projects");
     } catch (err) {
@@ -81,6 +83,7 @@ export default function ProjectDetail() {
   const deletePlot = async (plot) => {
     if (!window.confirm("Delete this plot?")) return;
     try {
+      // API call: DELETE /api/projects/{slug}/plots/{plot.id} -> server/routes/projects.js; create or delete a project plot.
       await api.delete(`/projects/${slug}/plots/${plot.id}`);
       load();
     } catch (err) {
@@ -91,6 +94,7 @@ export default function ProjectDetail() {
     try {
       const form = new FormData();
       files.forEach((file) => form.append("gallery_images", file));
+      // API call: PUT /api/projects/{slug} -> server/routes/manage.js; update project fields and gallery.
       await api.put(`/projects/${slug}`, form);
       await load();
       setGalleryNotice(`${files.length} photo${files.length === 1 ? "" : "s"} added to the gallery.`);

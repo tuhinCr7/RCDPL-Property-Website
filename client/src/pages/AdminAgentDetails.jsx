@@ -14,6 +14,7 @@ export default function AdminAgentDetails() {
 
   const load = useCallback(async () => {
     try {
+      // API call: GET /api/admin/agents/{id} -> server/routes/agents.js; create, read, update, or deactivate agent accounts.
       const res = await api.get(`/admin/agents/${id}`);
       setData(res.data);
       setError('');
@@ -33,6 +34,7 @@ export default function AdminAgentDetails() {
     const nextActive = !agent.is_active;
     if (!window.confirm(`${nextActive ? 'Activate' : 'Deactivate'} ${agent.username}?`)) return;
     try {
+      // API call: PATCH /api/admin/agents/{agent.id} -> server/routes/agents.js; create, read, update, or deactivate agent accounts.
       await api.patch(`/admin/agents/${agent.id}`, { is_active: nextActive });
       setNotice(`Agent status updated to ${nextActive ? 'active' : 'inactive'}.`);
       load();

@@ -1,3 +1,17 @@
+/**
+ * Route map:
+ * GET    /api/admin/agents - list agent accounts (manager only).
+ * POST   /api/admin/agents - create an agent account (manager only).
+ * GET    /api/admin/agents/:id - read agent details (manager only).
+ * PATCH  /api/admin/agents/:id - update agent details or active state (manager only).
+ * POST   /api/admin/agents/:id/reset-password - reset an agent password (manager only).
+ * GET    /api/admin/assignments - list project-agent assignments (manager only).
+ * GET    /api/admin/assignments/project/:projectId - list assignments for one project.
+ * POST   /api/admin/assignments - assign an agent to a project.
+ * PATCH  /api/admin/assignments/:id/deactivate - deactivate a project assignment.
+ * PATCH  /api/admin/assignments/:id/activate - reactivate a project assignment.
+ * GET    /api/admin/reports/agents - read agent performance reports.
+ */
 import express from 'express';
 import bcrypt from 'bcryptjs';
 import { pool } from '../db.js';

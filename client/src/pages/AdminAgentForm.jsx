@@ -49,6 +49,7 @@ export default function AdminAgentForm() {
     setNotice('');
     try {
       if (isEdit) {
+        // API call: PATCH /api/admin/agents/{id} -> server/routes/agents.js; create, read, update, or deactivate agent accounts.
         await api.patch(`/admin/agents/${id}`, {
           username: form.username,
           email: form.email,
@@ -57,6 +58,7 @@ export default function AdminAgentForm() {
         });
         setNotice('Agent profile updated successfully.');
       } else {
+        // API call: POST /api/admin/agents -> server/routes/agents.js; create, read, update, or deactivate agent accounts.
         const { data } = await api.post('/admin/agents', form);
         navigate(`/admin/agents/${data.id}`);
       }
@@ -77,6 +79,7 @@ export default function AdminAgentForm() {
     setError('');
     setNotice('');
     try {
+      // API call: POST /api/admin/agents/{id}/reset-password -> server/routes/agents.js; create, read, update, or deactivate agent accounts.
       const { data } = await api.post(`/admin/agents/${id}/reset-password`, { password: newPassword });
       setNewPassword('');
       setNotice(data.message || 'Password reset successfully.');

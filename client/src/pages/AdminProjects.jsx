@@ -29,6 +29,7 @@ export default function AdminProjects() {
     )
       return;
     try {
+      // API call: DELETE /api/projects/{project.slug} -> server/routes/projects.js; delete a project.
       await api.delete(`/projects/${project.slug}`);
       load();
     } catch (e) {

@@ -29,6 +29,7 @@ export default function AgentProfile() {
     setError('');
     setNotice('');
     try {
+      // API call: PATCH /api/auth/me -> server/routes/auth.js; read or update the signed-in profile.
       const { data } = await api.patch('/auth/me', {
         username: form.username,
         phone: form.phone,
@@ -52,6 +53,7 @@ export default function AgentProfile() {
     setError('');
     setNotice('');
     try {
+      // API call: PATCH /api/auth/me -> server/routes/auth.js; read or update the signed-in profile.
       await api.patch('/auth/me', passwords);
       setPasswords({ current_password: '', new_password: '' });
       setNotice('Password changed successfully.');

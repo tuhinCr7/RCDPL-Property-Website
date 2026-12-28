@@ -30,6 +30,7 @@ export default function AgentClientDetail() {
 
   const load = useCallback(async () => {
     try {
+      // API call: GET /api/agent/clients/{id} -> server/routes/agentPortal.js; read or update the signed-in agent CRM records.
       const res = await api.get(`/agent/clients/${id}`);
       setData(res.data);
       setStatus(res.data.client.status);
@@ -52,6 +53,7 @@ export default function AgentClientDetail() {
     setError('');
     setNotice('');
     try {
+      // API call: PATCH /api/agent/clients/{id}/status -> server/routes/agentPortal.js; read or update the signed-in agent CRM records.
       await api.patch(`/agent/clients/${id}/status`, { status, note: statusNote });
       setStatusNote('');
       setNotice('Client status updated and recorded in history.');
@@ -69,6 +71,7 @@ export default function AgentClientDetail() {
     setError('');
     setNotice('');
     try {
+      // API call: PATCH /api/agent/clients/{id}/notes -> server/routes/agentPortal.js; read or update the signed-in agent CRM records.
       await api.patch(`/agent/clients/${id}/notes`, { notes });
       setNotice('Client notes saved.');
       load();
@@ -85,6 +88,7 @@ export default function AgentClientDetail() {
     setError('');
     setNotice('');
     try {
+      // API call: POST /api/agent/clients/{id}/activities -> server/routes/agentPortal.js; read or update the signed-in agent CRM records.
       await api.post(`/agent/clients/${id}/activities`, {
         activity_type: activity.activity_type,
         description: activity.description,
@@ -102,6 +106,7 @@ export default function AgentClientDetail() {
 
   const completeFollowup = async (activityId) => {
     try {
+      // API call: PATCH /api/agent/followups/{activityId} -> server/routes/agentPortal.js; read or update the signed-in agent CRM records.
       await api.patch(`/agent/followups/${activityId}`, { followup_status: 'completed' });
       setNotice('Follow-up marked as completed.');
       load();

@@ -1,3 +1,10 @@
+/**
+ * Route map:
+ * POST   /api/auth/register - create a customer account.
+ * POST   /api/auth/login - verify credentials and issue a JWT.
+ * GET    /api/auth/me - return the signed-in user profile.
+ * PATCH  /api/auth/me - update profile fields or password.
+ */
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';

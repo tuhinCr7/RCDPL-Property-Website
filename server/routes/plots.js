@@ -1,3 +1,7 @@
+/**
+ * Route map:
+ * GET    /api/plots - search and filter plot inventory.
+ */
 import { Router } from 'express';
 import { pool } from '../db.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';

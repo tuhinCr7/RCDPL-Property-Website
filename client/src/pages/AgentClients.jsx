@@ -17,6 +17,7 @@ export default function AgentClients() {
   const [error, setError] = useState('');
 
   useEffect(() => {
+    // API call: GET /api/agent/projects -> server/routes/agentPortal.js; read or update the signed-in agent CRM records.
     api.get('/agent/projects').then((r) => setProjects(r.data)).catch(() => {});
   }, []);
 
@@ -27,6 +28,7 @@ export default function AgentClients() {
       if (query.trim()) q.q = query.trim();
       if (status) q.status = status;
       if (projectId) q.projectId = projectId;
+      // API call: GET /api/agent/clients -> server/routes/agentPortal.js; read or update the signed-in agent CRM records.
       const { data } = await api.get('/agent/clients', { params: q });
       setClients(data);
       setError('');

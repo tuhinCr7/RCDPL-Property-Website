@@ -26,6 +26,7 @@ export default function AgentFollowups() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
+      // API call: GET /api/agent/followups -> server/routes/agentPortal.js; read or update the signed-in agent CRM records.
       const { data } = await api.get('/agent/followups', { params: { bucket } });
       setItems(data);
       setError('');
@@ -42,6 +43,7 @@ export default function AgentFollowups() {
 
   const markComplete = async (item) => {
     try {
+      // API call: PATCH /api/agent/followups/{item.id} -> server/routes/agentPortal.js; read or update the signed-in agent CRM records.
       await api.patch(`/agent/followups/${item.id}`, { followup_status: 'completed' });
       setNotice('Follow-up marked as completed.');
       load();
@@ -61,6 +63,7 @@ export default function AgentFollowups() {
   const saveEdit = async (event) => {
     event.preventDefault();
     try {
+      // API call: PATCH /api/agent/followups/{editing.id} -> server/routes/agentPortal.js; read or update the signed-in agent CRM records.
       await api.patch(`/agent/followups/${editing.id}`, {
         next_followup: new Date(editForm.next_followup).toISOString(),
         description: editForm.description,

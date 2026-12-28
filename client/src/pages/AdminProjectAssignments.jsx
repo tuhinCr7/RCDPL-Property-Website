@@ -20,7 +20,9 @@ export default function AdminProjectAssignments() {
     setLoading(true);
     try {
       const [assignRes, agentsRes] = await Promise.all([
+        // API call: GET /api/admin/assignments -> server/routes/agents.js; manage project assignments or agent reports.
         api.get('/admin/assignments'),
+        // API call: GET /api/admin/agents -> server/routes/agents.js; create, read, update, or deactivate agent accounts.
         api.get('/admin/agents', { params: { active: 'true' } }),
       ]);
       setProjects(assignRes.data);
@@ -43,6 +45,7 @@ export default function AdminProjectAssignments() {
       return;
     }
     try {
+      // API call: GET /api/admin/assignments/project/{projectId} -> server/routes/agents.js; manage project assignments or agent reports.
       const { data } = await api.get(`/admin/assignments/project/${projectId}`);
       setProjectDetail(data);
     } catch (err) {
@@ -76,6 +79,7 @@ export default function AdminProjectAssignments() {
     setError('');
     setNotice('');
     try {
+      // API call: POST /api/admin/assignments -> server/routes/agents.js; manage project assignments or agent reports.
       const { data } = await api.post('/admin/assignments', {
         project_id: Number(selectedProjectId),
         agent_ids: selectedAgentIds,
@@ -93,6 +97,7 @@ export default function AdminProjectAssignments() {
   const deactivate = async (assignment) => {
     if (!window.confirm(`Remove ${assignment.agent_name} from active assignment on this project? History will be kept.`)) return;
     try {
+      // API call: PATCH /api/admin/assignments/{assignment.id}/deactivate -> server/routes/agents.js; manage project assignments or agent reports.
       await api.patch(`/admin/assignments/${assignment.id}/deactivate`);
       setNotice(`${assignment.agent_name} assignment deactivated.`);
       await Promise.all([loadAll(), loadProjectDetail(selectedProjectId)]);
@@ -103,6 +108,7 @@ export default function AdminProjectAssignments() {
 
   const activate = async (assignment) => {
     try {
+      // API call: PATCH /api/admin/assignments/{assignment.id}/activate -> server/routes/agents.js; manage project assignments or agent reports.
       await api.patch(`/admin/assignments/${assignment.id}/activate`);
       setNotice(`${assignment.agent_name} assignment reactivated.`);
       await Promise.all([loadAll(), loadProjectDetail(selectedProjectId)]);

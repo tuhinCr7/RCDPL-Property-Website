@@ -1,3 +1,11 @@
+/**
+ * Route map:
+ * GET    /api/projects/:slug/edit-data - load project edit form data (manager only).
+ * PUT    /api/projects/:slug - update project fields and gallery (manager only).
+ * GET    /api/plots/:id - load plot edit data (manager only).
+ * PUT    /api/plots/:id - update plot fields and images (manager only).
+ * PATCH  /api/plots/:id/status - change plot availability (manager only).
+ */
 import express from 'express';
 import multer from 'multer';
 import path from 'path';

@@ -31,6 +31,7 @@ export default function AdminAgents() {
       const params = {};
       if (query.trim()) params.q = query.trim();
       if (activeFilter) params.active = activeFilter;
+      // API call: GET /api/admin/agents -> server/routes/agents.js; create, read, update, or deactivate agent accounts.
       const { data } = await api.get('/admin/agents', { params });
       setAgents(data);
       setError('');
@@ -53,6 +54,7 @@ export default function AdminAgents() {
       : `Deactivate ${agent.username}? They will immediately lose access to the Agent Dashboard.`;
     if (!window.confirm(prompt)) return;
     try {
+      // API call: PATCH /api/admin/agents/{agent.id} -> server/routes/agents.js; create, read, update, or deactivate agent accounts.
       await api.patch(`/admin/agents/${agent.id}`, { is_active: nextActive });
       setNotice(`${agent.username} is now ${nextActive ? 'active' : 'inactive'}.`);
       load();

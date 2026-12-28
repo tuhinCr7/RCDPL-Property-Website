@@ -23,6 +23,7 @@ export default function AddProject() {
     if (image) fd.append('cover_image', image);
     galleryImages.forEach((file) => fd.append('gallery_images', file));
     try {
+      // API call: POST /api/projects -> server/routes/projects.js; create a project.
       const { data } = await api.post('/projects', fd);
       navigate(`/projects/${data.slug}`);
     } catch (err) { setError(errMsg(err)); }

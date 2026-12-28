@@ -23,8 +23,10 @@ export function AuthProvider({ children }) {
     return nextUser;
   };
   const login = async (email, password) =>
+    // API call: POST /api/auth/login -> server/routes/auth.js; sign in and issue JWT.
     save((await api.post("/auth/login", { email, password })).data);
   const register = async (data) =>
+    // API call: POST /api/auth/register -> server/routes/auth.js; create customer account.
     save((await api.post("/auth/register", data)).data);
   const logout = () => {
     localStorage.removeItem("token");

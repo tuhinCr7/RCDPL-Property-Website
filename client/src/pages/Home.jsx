@@ -64,7 +64,9 @@ export default function Home() {
     let active = true;
 
     Promise.all([
+      // API call: GET /api/projects -> server/routes/projects.js; fetch the public project list or a project detail record.
       api.get("/projects"),
+      // API call: GET /api/plots -> server/routes/plots.js; search and filter plot inventory.
       api.get("/plots", { params: { status: "available" } }),
     ])
       .then(async ([projectRes, plotRes]) => {
@@ -76,6 +78,7 @@ export default function Home() {
 
         // Fetch uploaded gallery images for each project using existing detail endpoint
         const details = await Promise.allSettled(
+          // API call: GET /api/projects/{p.slug} -> server/routes/projects.js; fetch the public project list or a project detail record.
           projList.map((p) => api.get(`/projects/${p.slug}`)),
         );
         if (!active) return;

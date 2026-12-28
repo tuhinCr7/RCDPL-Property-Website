@@ -11,7 +11,14 @@ export default function AdminDashboard() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    Promise.all([api.get("/projects"), api.get("/plots"), api.get("/leads")])
+    Promise.all([
+      // API call: GET /api/projects -> server/routes/projects.js; fetch the public project list.
+      api.get("/projects"),
+      // API call: GET /api/plots -> server/routes/plots.js; fetch plot inventory for dashboard totals.
+      api.get("/plots"),
+      // API call: GET /api/leads -> server/routes/leads/staff.js; fetch inquiry totals (staff-only endpoint).
+      api.get("/leads"),
+    ])
       .then(([projects, plots, leads]) =>
         setSummary({
           projects: projects.data,

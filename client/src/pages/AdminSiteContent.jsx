@@ -75,6 +75,7 @@ function ImageField({ label, hint, value, onChange, onError }) {
       const prepared = await prepareImageUpload(file);
       const fd = new FormData();
       fd.append('image', prepared);
+      // API call: POST /api/site-settings/upload-image -> server/routes/siteSettings.js; read or save homepage content and upload/delete its images.
       const { data } = await api.post('/site-settings/upload-image', fd);
       onChange(data.url);
     } catch (err) {
@@ -211,6 +212,7 @@ export default function AdminSiteContent() {
     setError('');
     setNotice('');
     try {
+      // API call: PUT /api/site-settings/homepage -> server/routes/siteSettings.js; read or save homepage content and upload/delete its images.
       const { data } = await api.put('/site-settings/homepage', { settings: draft });
       setDraft(mergeSiteSettings(data.settings));
       setUpdatedAt(data.updated_at);

@@ -33,6 +33,7 @@ export default function AddPlot() {
       const data = new FormData();
       Object.entries(form).forEach(([key, value]) => data.append(key, value));
       images.forEach((file) => data.append('images', file));
+      // API call: POST /api/projects/{slug}/plots -> server/routes/projects.js; create or delete a project plot.
       await api.post(`/projects/${slug}/plots`, data);
       navigate(`/projects/${slug}`);
     } catch (err) {

@@ -27,7 +27,7 @@ app.use('/uploads', express.static(uploadDir));
 // Health check
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 
-// API routes
+// API routes: these mount prefixes match the client call comments and route maps in server/routes/*.js.
 app.use('/api/auth', authRoutes);
 app.use('/api/projects', projectRoutes);
 app.use('/api/plots', plotRoutes);

@@ -1,3 +1,12 @@
+/**
+ * Route map:
+ * GET    /api/projects - list public projects.
+ * GET    /api/projects/:slug - return one project and its plots/images.
+ * POST   /api/projects - create a project with optional cover/gallery uploads (manager only).
+ * POST   /api/projects/:slug/plots - create plots for a project (manager only).
+ * DELETE /api/projects/:slug - delete a project (manager only).
+ * DELETE /api/projects/:slug/plots/:plotId - delete a plot (manager only).
+ */
 import express from 'express';
 import multer from 'multer';
 import path from 'path';

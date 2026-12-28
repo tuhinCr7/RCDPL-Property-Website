@@ -21,7 +21,12 @@ export default function AdminPlots() {
   const [page, setPage] = useState(1);
   const [error, setError] = useState("");
   const load = () =>
-    Promise.all([api.get("/plots"), api.get("/projects")])
+    Promise.all([
+      // API call: GET /api/plots -> server/routes/plots.js; search and filter plot inventory.
+      api.get("/plots"),
+      // API call: GET /api/projects -> server/routes/projects.js; provide project names/IDs for filters.
+      api.get("/projects"),
+    ])
       .then(([plotResult, projectResult]) => {
         setPlots(plotResult.data);
         setProjects(projectResult.data);
@@ -50,6 +55,7 @@ export default function AdminPlots() {
     )
       return;
     try {
+      // API call: DELETE /api/projects/{plot.project_slug}/plots/{plot.id} -> server/routes/projects.js; create or delete a project plot.
       await api.delete(`/projects/${plot.project_slug}/plots/${plot.id}`);
       load();
     } catch (e) {

@@ -40,7 +40,9 @@ export default function AdminLeads() {
   const load = useCallback(async () => {
     try {
       const [leadsRes, projectsRes] = await Promise.all([
+        // API call: GET /api/leads -> server/routes/leads/staff.js; list inquiries for staff.
         api.get('/leads'),
+        // API call: GET /api/projects -> server/routes/projects.js; fetch the public project list or a project detail record.
         api.get('/projects'),
       ]);
       setLeads(leadsRes.data);
@@ -84,6 +86,7 @@ export default function AdminLeads() {
 
   const patch = async (lead, body) => {
     try {
+      // API call: PATCH /api/leads/{lead.id} -> server/routes/leads/staff.js; update inquiry status or notes.
       await api.patch(`/leads/${lead.id}`, body);
       setNotice('Inquiry updated.');
       load();
@@ -95,6 +98,7 @@ export default function AdminLeads() {
   const remove = async (lead) => {
     if (!window.confirm(`Delete the inquiry from ${lead.name}?`)) return;
     try {
+      // API call: DELETE /api/leads/{lead.id} -> server/routes/leads/admin.js; delete an inquiry (manager-only).
       await api.delete(`/leads/${lead.id}`);
       setNotice('Inquiry deleted.');
       load();
@@ -111,6 +115,7 @@ export default function AdminLeads() {
     setAssignLoading(true);
     setError('');
     try {
+      // API call: GET /api/leads/{lead.id}/eligible-agents -> server/routes/leads/staff.js; list project-eligible agents.
       const { data } = await api.get(`/leads/${lead.id}/eligible-agents`);
       setEligibleAgents(data);
     } catch (e) {
@@ -126,6 +131,7 @@ export default function AdminLeads() {
     setAssignLoading(true);
     setError('');
     try {
+      // API call: POST /api/leads/{assignLead.id}/assign -> server/routes/leads/admin.js; assign or unassign the inquiry.
       await api.post(`/leads/${assignLead.id}/assign`, {
         agent_id: selectedAgentId ? Number(selectedAgentId) : null,
         notes: assignNote,
@@ -148,6 +154,7 @@ export default function AdminLeads() {
     setHistoryLoading(true);
     setHistoryData({ lead, status_history: [], assignments: [], activities: [] });
     try {
+      // API call: GET /api/leads/{lead.id}/history -> server/routes/leads/staff.js; load inquiry history.
       const { data } = await api.get(`/leads/${lead.id}/history`);
       setHistoryData(data);
     } catch (e) {

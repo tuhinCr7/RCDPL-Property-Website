@@ -1,3 +1,10 @@
+/**
+ * Route map:
+ * GET    /api/site-settings/homepage - read homepage settings.
+ * PUT    /api/site-settings/homepage - save homepage settings (manager only).
+ * POST   /api/site-settings/upload-image - upload a homepage image (manager only).
+ * DELETE /api/site-settings/image - delete a homepage image (manager only).
+ */
 import express from 'express';
 import multer from 'multer';
 import path from 'path';

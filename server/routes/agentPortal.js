@@ -1,3 +1,16 @@
+/**
+ * Route map:
+ * GET    /api/agent/dashboard - read dashboard totals for the signed-in agent.
+ * GET    /api/agent/projects - list projects assigned to the agent.
+ * GET    /api/agent/clients - list the agent's assigned leads/clients.
+ * GET    /api/agent/clients/:id - read one assigned client and its history.
+ * PATCH  /api/agent/clients/:id/status - update an assigned lead status.
+ * PATCH  /api/agent/clients/:id/notes - update an assigned lead's notes.
+ * POST   /api/agent/clients/:id/activities - record a client interaction.
+ * GET    /api/agent/activities - list the agent's client activities.
+ * GET    /api/agent/followups - list the agent's follow-ups.
+ * PATCH  /api/agent/followups/:activityId - update a follow-up.
+ */
 import express from 'express';
 import { pool } from '../db.js';
 import { authenticate, requireRole } from '../middleware/auth.js';

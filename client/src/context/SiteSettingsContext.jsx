@@ -194,6 +194,7 @@ export function SiteSettingsProvider({ children }) {
 
   const refreshSettings = useCallback(async () => {
     try {
+      // API call: GET /api/site-settings/homepage -> server/routes/siteSettings.js; read or save homepage content and upload/delete its images.
       const { data } = await api.get('/site-settings/homepage');
       setSettings(mergeSiteSettings(data?.settings || {}));
     } catch {

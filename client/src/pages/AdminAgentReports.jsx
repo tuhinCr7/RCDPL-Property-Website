@@ -19,7 +19,12 @@ export default function AdminAgentReports() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    Promise.all([api.get('/admin/agents'), api.get('/projects')])
+    Promise.all([
+      // API call: GET /api/admin/agents -> server/routes/agents.js; load agents for report filters.
+      api.get('/admin/agents'),
+      // API call: GET /api/projects -> server/routes/projects.js; load projects for report filters.
+      api.get('/projects'),
+    ])
       .then(([aRes, pRes]) => {
         setAgentsList(aRes.data);
         setProjects(pRes.data);
@@ -34,6 +39,7 @@ export default function AdminAgentReports() {
       Object.entries(filters).forEach(([k, v]) => {
         if (v) params[k] = v;
       });
+      // API call: GET /api/admin/reports/agents -> server/routes/agents.js; manage project assignments or agent reports.
       const { data } = await api.get('/admin/reports/agents', { params });
       setReport(data);
       setError('');

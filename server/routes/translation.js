@@ -1,3 +1,8 @@
+/**
+ * Route map:
+ * POST   /api/translation/warm - request background loading of the local model.
+ * POST   /api/translation/translate - validate/cache text and call the private translation service.
+ */
 import { Router } from 'express';
 import { pool } from '../db.js';
 

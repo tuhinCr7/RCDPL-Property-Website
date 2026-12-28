@@ -25,6 +25,7 @@ export default function EditProject() {
       Object.entries(values).forEach(([k, v]) => fd.append(k, String(v)));
       if (file) fd.append('cover_image', file);
       galleryFiles.forEach((galleryFile) => fd.append('gallery_images', galleryFile));
+      // API call: PUT /api/projects/{slug} -> server/routes/manage.js; update project fields and gallery.
       await api.put(`/projects/${slug}`, fd);
       navigate(`/projects/${slug}`);
     } catch (e) {
