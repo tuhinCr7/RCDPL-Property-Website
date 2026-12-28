@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import api, { assetUrl } from "../api";
 import { useLanguage } from "../context/LanguageContext";
+import { useSiteSettings } from "../context/SiteSettingsContext";
 import StatusBadge from "../components/StatusBadge";
 
 const toKatha = (sqft) =>
@@ -45,6 +46,7 @@ const statusLabel = (status, isBangla) => {
 
 export default function Home() {
   const { isBangla } = useLanguage();
+  const { settings } = useSiteSettings();
   const navigate = useNavigate();
 
   const [projects, setProjects] = useState([]);
@@ -149,22 +151,38 @@ export default function Home() {
   }, [projects]);
 
   const heroImage = useMemo(() => {
+    if (settings.hero.coverImage) return assetUrl(settings.hero.coverImage);
     const preferred =
       projects.find((p) => p.slug === "rc-rivery-village" && p.cover_image) ||
       projects.find((p) => p.cover_image);
     return preferred ? assetUrl(preferred.cover_image) : "";
-  }, [projects]);
+  }, [projects, settings.hero.coverImage]);
 
   const aboutImage = useMemo(() => {
+    if (settings.about.image) return assetUrl(settings.about.image);
     const secondary = projects.find((p) => p.slug === "rc-maya-kanon" && p.cover_image)
       || projects.find((p) => p.cover_image);
     return secondary ? assetUrl(secondary.cover_image) : "/project-images/rc-property.avif";
-  }, [projects]);
+  }, [projects, settings.about.image]);
+
+  const combinedGallery = useMemo(() => {
+    if (!settings.gallerySection.featuredImage) return galleryItems;
+    return [
+      {
+        id: "custom-featured",
+        src: assetUrl(settings.gallerySection.featuredImage),
+        title: settings.gallerySection.featuredTitle || "RCPDL Featured View",
+        location: settings.gallerySection.featuredLocation || "",
+        projectSlug: "__custom__",
+      },
+      ...galleryItems,
+    ];
+  }, [galleryItems, settings.gallerySection.featuredImage, settings.gallerySection.featuredTitle, settings.gallerySection.featuredLocation]);
 
   const filteredGallery = useMemo(() => {
-    if (galleryFilter === "all") return galleryItems;
-    return galleryItems.filter((item) => item.projectSlug === galleryFilter);
-  }, [galleryItems, galleryFilter]);
+    if (galleryFilter === "all") return combinedGallery;
+    return combinedGallery.filter((item) => item.projectSlug === galleryFilter);
+  }, [combinedGallery, galleryFilter]);
 
   const galleryProjects = useMemo(() => {
     const slugs = new Set(galleryItems.map((i) => i.projectSlug));
@@ -201,120 +219,68 @@ export default function Home() {
   const clearSearch = () =>
     setSearch({ location: "", minSize: "", maxPrice: "" });
 
-  const copy = isBangla
-    ? {
-        eyebrow: "RC PROPERTY DEVELOPMENT LTD.",
-        heroTitle: "উন্নত জনপদ গড়ে তোলা। দীর্ঘস্থায়ী মূল্য সৃষ্টি।",
-        heroDesc:
-          "আগামী প্রজন্মের জন্য সুপরিকল্পিত আবাসিক প্রকল্প এবং প্রিমিয়াম জমির সুযোগ আবিষ্কার করুন।",
-        ctaProjects: "আমাদের প্রকল্প দেখুন",
-        ctaPlots: "উপলব্ধ প্লট খুঁজুন",
-        searchEyebrow: "প্রপার্টি অনুসন্ধান",
-        locLabel: "প্রকল্প বা লোকেশন",
-        locPlaceholder: "যেমন: কেরানীগঞ্জ, রূপগঞ্জ বা প্রকল্পের নাম",
-        sizeLabel: "ন্যূনতম আকার",
-        sizePlaceholder: "বর্গফুট (Sq ft)",
-        budgetLabel: "সর্বোচ্চ বাজেট",
-        budgetPlaceholder: "BDT",
-        clear: "মুছুন",
-        findBtn: "প্লট খুঁজুন",
-        aboutEyebrow: "RCPDL সম্পর্কে",
-        aboutTitle: "সচেতন পরিকল্পনার মাধ্যমে আরও সুন্দর ভবিষ্যৎ নির্মাণ।",
-        aboutBody:
-          "RC Property Development Ltd. (রিয়েল ক্যাপিটা গ্রুপের একটি উদ্যোগ)-এ আমরা গুণগত মান, সুবিধাজনক লোকেশন এবং দীর্ঘমেয়াদি মূল্যের সমন্বয়ে সুপরিকল্পিত আবাসিক ও বাণিজ্যিক জমির সুযোগ তৈরিতে কাজ করি।",
-        aboutCta: "RCPDL আবিষ্কার করুন",
-        projEyebrow: "নির্বাচিত পোর্টফোলিও",
-        projTitle: "আমাদের প্রকল্পসমূহ দেখুন",
-        projDesc: "আমাদের চলমান ও সুপরিকল্পিত প্রকল্পগুলো ঘুরে দেখুন।",
-        viewAllProjects: "সব প্রকল্প দেখুন",
-        exploreProject: "প্রকল্প দেখুন",
-        availSuffix: "টি উপলব্ধ প্লট",
-        plotsEyebrow: "উপলব্ধ ইনভেন্টরি",
-        plotsTitle: "আপনার পছন্দের প্লট খুঁজে নিন",
-        plotsDesc:
-          "বর্তমানে উপলব্ধ প্লটগুলো দেখুন এবং আপনার ভবিষ্যতের জন্য সঠিক সিদ্ধান্ত নিন।",
-        kathaUnit: "কাঠা",
-        sqftUnit: "বর্গফুট",
-        facingLabel: "মুখ",
-        viewDetails: "বিস্তারিত দেখুন",
-        exploreAllPlots: "সব উপলব্ধ প্লট দেখুন",
-        noPlots: "এই মুহূর্তে কোনো উপলব্ধ প্লট তালিকাভুক্ত নেই। সর্বশেষ তথ্যের জন্য যোগাযোগ করুন।",
-        whyEyebrow: "কেন RCPDL বেছে নেবেন",
-        whyTitle: "স্বচ্ছতা, পরিকল্পনা ও আস্থার সমন্বয়",
-        whyItems: [
-          ["01", "সুচিন্তিত পরিকল্পনা", "দীর্ঘমেয়াদি বসবাস ও বিনিয়োগের উপযোগী সুসংগঠিত লেআউট ও উন্নয়ন।"],
-          ["02", "কৌশলগত লোকেশন", "সম্ভাবনাময় ও সহজগম্য এলাকায় নির্বাচিত আবাসিক প্রকল্প।"],
-          ["03", "মানসম্মত উন্নয়ন", "পরিবেশবান্ধব ও দায়িত্বশীল ভূমি উন্নয়নের প্রতিশ্রুতি।"],
-          ["04", "গ্রাহককেন্দ্রিক সেবা", "অনুসন্ধান থেকে হস্তান্তর পর্যন্ত আন্তরিক ও স্বচ্ছ সহায়তা।"],
-        ],
-        galEyebrow: "ভিজ্যুয়াল গ্যালারি",
-        galTitle: "আমাদের প্রকল্পের ঝলক",
-        galDesc: "আমাদের প্রকল্প ও প্লটের প্রকৃত ছবি দেখুন।",
-        allFilter: "সব ছবি",
-        exploreGallery: "প্রকল্প ও গ্যালারি দেখুন",
-        ctaEyebrow: "চলুন কথা বলি",
-        ctaTitle: "চলুন একসাথে দারুণ কিছু গড়ে তুলি।",
-        ctaDesc:
-          "আমাদের প্রকল্প বা উপলব্ধ প্লট সম্পর্কে আগ্রহী? সঠিক সুযোগ খুঁজে পেতে আমাদের উপদেষ্টা দল প্রস্তুত।",
-        ctaSubmit: "অনুসন্ধান জমা দিন",
-      }
-    : {
-        eyebrow: "RC PROPERTY DEVELOPMENT LTD.",
-        heroTitle: "Building Better Communities. Creating Lasting Value.",
-        heroDesc:
-          "Discover thoughtfully planned residential developments and premium land opportunities designed for a better tomorrow.",
-        ctaProjects: "Explore Our Projects",
-        ctaPlots: "Find Available Plots",
-        searchEyebrow: "Property Discovery",
-        locLabel: "Project or Location",
-        locPlaceholder: "e.g. Keranigonj, Rupgonj, or project name",
-        sizeLabel: "Minimum Size",
-        sizePlaceholder: "Sq ft",
-        budgetLabel: "Maximum Budget",
-        budgetPlaceholder: "BDT",
-        clear: "Clear",
-        findBtn: "Search Plots",
-        aboutEyebrow: "About RCPDL",
-        aboutTitle: "Building a Better Future Through Thoughtful Development.",
-        aboutBody:
-          "At RC Property Development Ltd., a concern of Real Capita Group, we focus on creating thoughtfully planned property opportunities with attention to quality, location, and long-term value.",
-        aboutCta: "Discover RCPDL",
-        projEyebrow: "Selected Portfolio",
-        projTitle: "Explore Our Developments",
-        projDesc: "Discover the places and opportunities we are developing.",
-        viewAllProjects: "View All Projects",
-        exploreProject: "Explore Project",
-        availSuffix: "available plots",
-        plotsEyebrow: "Available Inventory",
-        plotsTitle: "Find Your Ideal Plot",
-        plotsDesc:
-          "Explore available plots and discover the right opportunity for your future.",
-        kathaUnit: "Katha",
-        sqftUnit: "sq ft",
-        facingLabel: "facing",
-        viewDetails: "View Details",
-        exploreAllPlots: "Explore All Available Plots",
-        noPlots:
-          "No plots are currently listed as available. Reach out to our team for upcoming releases.",
-        whyEyebrow: "Why Choose RCPDL",
-        whyTitle: "Guided by Clarity, Quality & Care",
-        whyItems: [
-          ["01", "Thoughtful Planning", "Organized layouts and responsible land development built for lasting community living."],
-          ["02", "Strategic Locations", "Carefully chosen developments positioned in accessible, high-potential growth corridors."],
-          ["03", "Quality Development", "A focused commitment to structured planning, environmental appeal, and dependable standards."],
-          ["04", "Customer-Focused Service", "Clear, responsive advisory support from your first inquiry onward."],
-        ],
-        galEyebrow: "Visual Experience",
-        galTitle: "Inside Our Developments",
-        galDesc: "Authentic photography from RCPDL projects and available plots.",
-        allFilter: "All Photos",
-        exploreGallery: "Explore Our Gallery",
-        ctaEyebrow: "Private Consultation",
-        ctaTitle: "Let's Build Something Great Together.",
-        ctaDesc:
-          "Interested in our projects or available plots? Our team is ready to help you find the right opportunity.",
-        ctaSubmit: "Submit an Inquiry",
-      };
+  const pick = (section, key) =>
+    isBangla ? section[`${key}Bn`] || section[`${key}En`] : section[`${key}En`];
+
+  const copy = {
+    eyebrow: pick(settings.hero, "eyebrow"),
+    heroTitle: pick(settings.hero, "title"),
+    heroDesc: pick(settings.hero, "subtitle"),
+    ctaProjects: pick(settings.hero, "primaryCta"),
+    ctaProjectsLink: settings.hero.primaryCtaLink || "/projects",
+    ctaPlots: pick(settings.hero, "secondaryCta"),
+    ctaPlotsLink: settings.hero.secondaryCtaLink || "/plots",
+    searchEyebrow: pick(settings.search, "eyebrow"),
+    locLabel: pick(settings.search, "locationLabel"),
+    locPlaceholder: pick(settings.search, "locationPlaceholder"),
+    sizeLabel: pick(settings.search, "sizeLabel"),
+    sizePlaceholder: isBangla ? "বর্গফুট (Sq ft)" : "Sq ft",
+    budgetLabel: pick(settings.search, "budgetLabel"),
+    budgetPlaceholder: "BDT",
+    clear: isBangla ? "মুছুন" : "Clear",
+    findBtn: pick(settings.search, "button"),
+    aboutEyebrow: pick(settings.about, "eyebrow"),
+    aboutTitle: pick(settings.about, "title"),
+    aboutBody: pick(settings.about, "body"),
+    aboutTagline: pick(settings.about, "tagline"),
+    aboutCta: pick(settings.about, "cta"),
+    aboutCtaLink: settings.about.ctaLink || "/projects",
+    projEyebrow: pick(settings.projectsSection, "eyebrow"),
+    projTitle: pick(settings.projectsSection, "title"),
+    projDesc: pick(settings.projectsSection, "subtitle"),
+    viewAllProjects: pick(settings.projectsSection, "viewAll"),
+    exploreProject: isBangla ? "প্রকল্প দেখুন" : "Explore Project",
+    availSuffix: isBangla ? "টি উপলব্ধ প্লট" : "available plots",
+    plotsEyebrow: pick(settings.plotsSection, "eyebrow"),
+    plotsTitle: pick(settings.plotsSection, "title"),
+    plotsDesc: pick(settings.plotsSection, "subtitle"),
+    kathaUnit: isBangla ? "কাঠা" : "Katha",
+    sqftUnit: isBangla ? "বর্গফুট" : "sq ft",
+    viewDetails: isBangla ? "বিস্তারিত দেখুন" : "View Details",
+    exploreAllPlots: pick(settings.plotsSection, "cta"),
+    noPlots: isBangla
+      ? "এই মুহূর্তে কোনো উপলব্ধ প্লট তালিকাভুক্ত নেই। সর্বশেষ তথ্যের জন্য যোগাযোগ করুন।"
+      : "No plots are currently listed as available. Reach out to our team for upcoming releases.",
+    whyEyebrow: pick(settings.whySection, "eyebrow"),
+    whyTitle: pick(settings.whySection, "title"),
+    whyItems: (settings.whySection.items || []).map((item) => [
+      item.number,
+      isBangla ? item.titleBn || item.titleEn : item.titleEn,
+      isBangla ? item.descBn || item.descEn : item.descEn,
+    ]),
+    galEyebrow: pick(settings.gallerySection, "eyebrow"),
+    galTitle: pick(settings.gallerySection, "title"),
+    galDesc: pick(settings.gallerySection, "subtitle"),
+    allFilter: isBangla ? "সব ছবি" : "All Photos",
+    exploreGallery: pick(settings.gallerySection, "cta"),
+    ctaEyebrow: pick(settings.ctaBanner, "eyebrow"),
+    ctaTitle: pick(settings.ctaBanner, "title"),
+    ctaDesc: pick(settings.ctaBanner, "subtitle"),
+    ctaPrimary: pick(settings.ctaBanner, "primaryCta"),
+    ctaPrimaryLink: settings.ctaBanner.primaryCtaLink || "/projects",
+    ctaSubmit: pick(settings.ctaBanner, "secondaryCta"),
+    ctaSubmitLink: settings.ctaBanner.secondaryCtaLink || "/contact",
+  };
 
   const whyIcons = [Compass, MapPin, Landmark, Users];
 
@@ -331,10 +297,10 @@ export default function Home() {
           <h1>{copy.heroTitle}</h1>
           <p className="rc-hero-sub">{copy.heroDesc}</p>
           <div className="rc-hero-actions">
-            <Link to="/projects" className="rc-btn-primary">
+            <Link to={copy.ctaProjectsLink} className="rc-btn-primary">
               {copy.ctaProjects} <ArrowRight size={17} aria-hidden="true" />
             </Link>
-            <Link to="/plots" className="rc-btn-ghost">
+            <Link to={copy.ctaPlotsLink} className="rc-btn-ghost">
               {copy.ctaPlots}
             </Link>
           </div>
@@ -432,13 +398,9 @@ export default function Home() {
               <p>{copy.aboutBody}</p>
               <div className="rc-about-meta">
                 <ShieldCheck size={18} aria-hidden="true" />
-                <span>
-                  {isBangla
-                    ? "রিয়েল ক্যাপিটা গ্রুপের একটি প্রতিষ্ঠান"
-                    : "A concern of Real Capita Group"}
-                </span>
+                <span>{copy.aboutTagline}</span>
               </div>
-              <Link to="/projects" className="rc-btn-outline-green">
+              <Link to={copy.aboutCtaLink} className="rc-btn-outline-green">
                 {copy.aboutCta} <ArrowRight size={16} aria-hidden="true" />
               </Link>
             </div>
@@ -628,7 +590,7 @@ export default function Home() {
       </section>
 
       {/* 7. EDITORIAL GALLERY */}
-      {galleryItems.length > 0 && (
+      {combinedGallery.length > 0 && (
         <section id="gallery" className="rc-section">
           <div className="container">
             <div className="rc-section-head">
@@ -698,10 +660,10 @@ export default function Home() {
             <p>{copy.ctaDesc}</p>
           </div>
           <div className="rc-cta-actions">
-            <Link to="/projects" className="rc-btn-ghost">
-              {copy.ctaProjects}
+            <Link to={copy.ctaPrimaryLink} className="rc-btn-ghost">
+              {copy.ctaPrimary}
             </Link>
-            <Link to="/contact" className="rc-btn-gold">
+            <Link to={copy.ctaSubmitLink} className="rc-btn-gold">
               {copy.ctaSubmit} <ArrowRight size={16} aria-hidden="true" />
             </Link>
           </div>

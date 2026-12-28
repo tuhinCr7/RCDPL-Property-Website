@@ -167,3 +167,10 @@ CREATE TABLE IF NOT EXISTS lead_status_history (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_lead_status_history_inquiry ON lead_status_history(inquiry_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS site_settings (
+  key VARCHAR(80) PRIMARY KEY,
+  value JSONB NOT NULL DEFAULT '{}'::jsonb,
+  updated_by INT REFERENCES users(id) ON DELETE SET NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

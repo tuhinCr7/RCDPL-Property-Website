@@ -12,6 +12,7 @@ import leadRoutes from './routes/leads.js';
 import translationRoutes from './routes/translation.js';
 import agentAdminRoutes from './routes/agents.js';
 import agentPortalRoutes from './routes/agentPortal.js';
+import siteSettingsRoutes from './routes/siteSettings.js';
 
 const app = express();
 const PORT = process.env.PORT || 5001;
@@ -33,6 +34,7 @@ app.use('/api/plots', plotRoutes);
 app.use('/api/leads', leadRoutes);
 app.use('/api/admin', agentAdminRoutes);
 app.use('/api/agent', agentPortalRoutes);
+app.use('/api/site-settings', siteSettingsRoutes);
 app.use('/api/translation', translationRoutes);
 app.use('/api', manageRoutes); // edit project / edit plot / plot status
 

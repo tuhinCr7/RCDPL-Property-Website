@@ -2,25 +2,8 @@ import { useState } from 'react';
 import { Building2, Mail, MapPin, Phone, ShieldCheck } from 'lucide-react';
 import { assetUrl } from '../api';
 import { useLanguage } from '../context/LanguageContext';
+import { useSiteSettings } from '../context/SiteSettingsContext';
 import InquiryForm from './InquiryForm';
-
-// Verified contact details matching client/src/components/Footer.jsx
-const VERIFIED_OFFICES = [
-  {
-    nameEn: 'Corporate Office',
-    nameBn: 'কর্পোরেট অফিস',
-    address: 'House# 05, Flat# C-4 & C-5, Road# 21, Gulshan-1, Dhaka-1212, Bangladesh',
-    phone: '+88-02-226600699',
-    email: 'realcapita89@gmail.com',
-  },
-  {
-    nameEn: 'Sales Office',
-    nameBn: 'সেলস অফিস',
-    address: 'Level-19, Nafi Tower, 53, Gulshan-Avenue, Gulshan-1, Dhaka-1212, Bangladesh',
-    phone: '+88-02-8833232',
-    email: 'realcapita54@gmail.com',
-  },
-];
 
 export default function InquirySection({
   id = 'enquiry',
@@ -32,6 +15,8 @@ export default function InquirySection({
   eyebrowBn = 'ব্যক্তিগত পরামর্শ',
 }) {
   const { isBangla } = useLanguage();
+  const { settings } = useSiteSettings();
+  const offices = settings.footer?.offices || [];
   const [chosenProject, setChosenProject] = useState(null);
   const displayProject = project || chosenProject;
 
@@ -81,21 +66,27 @@ export default function InquirySection({
           )}
 
           <div className="rc-inquiry-offices">
-            {VERIFIED_OFFICES.map((office) => (
-              <div className="rc-inquiry-office" key={office.email}>
-                <strong>{isBangla ? office.nameBn : office.nameEn}</strong>
-                <span>
-                  <MapPin size={14} aria-hidden="true" />
-                  <span>{office.address}</span>
-                </span>
-                <a href={`tel:${office.phone.replace(/[^+\d]/g, '')}`}>
-                  <Phone size={14} aria-hidden="true" />
-                  <span>{office.phone}</span>
-                </a>
-                <a href={`mailto:${office.email}`}>
-                  <Mail size={14} aria-hidden="true" />
-                  <span>{office.email}</span>
-                </a>
+            {offices.map((office, idx) => (
+              <div className="rc-inquiry-office" key={`${office.email || office.nameEn}-${idx}`}>
+                <strong>{isBangla ? office.nameBn || office.nameEn : office.nameEn}</strong>
+                {office.address && (
+                  <span>
+                    <MapPin size={14} aria-hidden="true" />
+                    <span>{office.address}</span>
+                  </span>
+                )}
+                {office.phone && (
+                  <a href={`tel:${office.phone.replace(/[^+\d]/g, '')}`}>
+                    <Phone size={14} aria-hidden="true" />
+                    <span>{office.phone}</span>
+                  </a>
+                )}
+                {office.email && (
+                  <a href={`mailto:${office.email}`}>
+                    <Mail size={14} aria-hidden="true" />
+                    <span>{office.email}</span>
+                  </a>
+                )}
               </div>
             ))}
           </div>

@@ -2,26 +2,13 @@ import { Link } from 'react-router-dom';
 import { Mail, MapPin, Phone } from 'lucide-react';
 import logo from '../assets/RCPDL.png';
 import { useLanguage } from '../context/LanguageContext';
-
-const OFFICES = [
-  {
-    nameEn: 'Corporate Office',
-    nameBn: 'কর্পোরেট অফিস',
-    address: 'House# 05, Flat# C-4 & C-5, Road# 21, Gulshan-1, Dhaka-1212, Bangladesh',
-    phone: '+88-02-226600699',
-    email: 'realcapita89@gmail.com',
-  },
-  {
-    nameEn: 'Sales Office',
-    nameBn: 'সেলস অফিস',
-    address: 'Level-19, Nafi Tower, 53, Gulshan-Avenue, Gulshan-1, Dhaka-1212, Bangladesh',
-    phone: '+88-02-8833232',
-    email: 'realcapita54@gmail.com',
-  },
-];
+import { useSiteSettings } from '../context/SiteSettingsContext';
 
 export default function Footer() {
   const { isBangla } = useLanguage();
+  const { settings } = useSiteSettings();
+  const footer = settings.footer;
+  const offices = footer.offices || [];
   const year = new Date().getFullYear();
 
   return (
@@ -34,11 +21,7 @@ export default function Footer() {
               alt="RC Property Development Ltd."
               className="rc-footer-logo"
             />
-            <p>
-              {isBangla
-                ? 'রিয়েল ক্যাপিটা গ্রুপের একটি উল্লেখযোগ্য উদ্যোগ হিসেবে RC Property Development Ltd. সেরা লোকেশন, সুপরিকল্পিত নকশা এবং দীর্ঘমেয়াদি মূল্যের ওপর গুরুত্ব দেয়।'
-                : 'A notable enterprise under Real Capita Group, focused on location strength, thoughtful planning, and enduring property value.'}
-            </p>
+            <p>{isBangla ? footer.descriptionBn : footer.descriptionEn}</p>
           </div>
 
           <div>
@@ -64,21 +47,27 @@ export default function Footer() {
           <div className="rc-footer-contact-col">
             <h6>{isBangla ? 'যোগাযোগের তথ্য' : 'Contact Information'}</h6>
             <div className="rc-footer-office-list">
-              {OFFICES.map((office) => (
-                <div className="rc-footer-office" key={office.email}>
-                  <strong>{isBangla ? office.nameBn : office.nameEn}</strong>
-                  <span>
-                    <MapPin size={14} aria-hidden="true" />
-                    <span>{office.address}</span>
-                  </span>
-                  <a href={`tel:${office.phone.replace(/[^+\d]/g, '')}`}>
-                    <Phone size={14} aria-hidden="true" />
-                    <span>{office.phone}</span>
-                  </a>
-                  <a href={`mailto:${office.email}`}>
-                    <Mail size={14} aria-hidden="true" />
-                    <span>{office.email}</span>
-                  </a>
+              {offices.map((office, idx) => (
+                <div className="rc-footer-office" key={`${office.email || office.nameEn}-${idx}`}>
+                  <strong>{isBangla ? office.nameBn || office.nameEn : office.nameEn}</strong>
+                  {office.address && (
+                    <span>
+                      <MapPin size={14} aria-hidden="true" />
+                      <span>{office.address}</span>
+                    </span>
+                  )}
+                  {office.phone && (
+                    <a href={`tel:${office.phone.replace(/[^+\d]/g, '')}`}>
+                      <Phone size={14} aria-hidden="true" />
+                      <span>{office.phone}</span>
+                    </a>
+                  )}
+                  {office.email && (
+                    <a href={`mailto:${office.email}`}>
+                      <Mail size={14} aria-hidden="true" />
+                      <span>{office.email}</span>
+                    </a>
+                  )}
                 </div>
               ))}
             </div>
@@ -87,8 +76,7 @@ export default function Footer() {
 
         <div className="rc-footer-bottom">
           <small>
-            © {year} RC Property Development Ltd. · Real Capita Group.{' '}
-            {isBangla ? 'সর্বস্বত্ব সংরক্ষিত।' : 'All rights reserved.'}
+            © {year} {isBangla ? footer.copyrightBn : footer.copyrightEn}
           </small>
         </div>
       </div>

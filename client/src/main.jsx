@@ -6,9 +6,16 @@ import './theme.css';
 import App from './App.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { LanguageProvider } from './context/LanguageContext.jsx';
+import { SiteSettingsProvider } from './context/SiteSettingsContext.jsx';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <BrowserRouter>
-    <LanguageProvider><AuthProvider><App /></AuthProvider></LanguageProvider>
+    <LanguageProvider>
+      <AuthProvider>
+        <SiteSettingsProvider>
+          <App />
+        </SiteSettingsProvider>
+      </AuthProvider>
+    </LanguageProvider>
   </BrowserRouter>
 );

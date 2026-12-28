@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   FolderKanban,
   LayoutDashboard,
+  LayoutTemplate,
   LogOut,
   Menu,
   MessageSquare,
@@ -23,6 +24,7 @@ const managementLinks = [
   ['Plot Management', '/admin/plots', Building2],
   ['Project Management', '/admin/projects', Building2],
   ['Inquiries', '/admin/leads', MessageSquare],
+  ['Homepage & Footer', '/admin/site-content', LayoutTemplate],
 ];
 const agentLinks = [
   ['Agent List', '/admin/agents', Users],

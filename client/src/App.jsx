@@ -26,6 +26,7 @@ import AdminAgentForm from './pages/AdminAgentForm';
 import AdminAgentDetails from './pages/AdminAgentDetails';
 import AdminProjectAssignments from './pages/AdminProjectAssignments';
 import AdminAgentReports from './pages/AdminAgentReports';
+import AdminSiteContent from './pages/AdminSiteContent';
 import AdminLayout from './components/AdminLayout';
 import AgentLayout from './components/AgentLayout';
 import AgentDashboard from './pages/AgentDashboard';
@@ -82,6 +83,7 @@ export default function App() {
             <Route path="agents/:id/edit" element={<AdminAgentForm />} />
             <Route path="assignments" element={<AdminProjectAssignments />} />
             <Route path="reports" element={<AdminAgentReports />} />
+            <Route path="site-content" element={<AdminSiteContent />} />
           </Route>
           <Route path="/agent" element={<ProtectedRoute roles={AGENT}><AgentLayout /></ProtectedRoute>}>
             <Route index element={<AgentDashboard />} />
