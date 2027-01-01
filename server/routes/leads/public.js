@@ -427,6 +427,25 @@ export default function createPublicLeadRoutes({ fail }) {
       const client = await pool.connect();
       try {
         await client.query('BEGIN');
+        if (userId !== null && plotId !== null) {
+          // Serialize submissions for this account and plot so concurrent requests
+          // cannot create duplicate inquiries.
+          await client.query(
+            'SELECT pg_advisory_xact_lock(hashtext($1))',
+            [`plot-inquiry:${userId}:${plotId}`]
+          );
+          const existing = await client.query(
+            'SELECT 1 FROM leads WHERE user_id = $1 AND plot_id = $2 LIMIT 1',
+            [userId, plotId]
+          );
+          if (existing.rows[0]) {
+            await client.query('ROLLBACK');
+            return res.status(409).json({
+              code: 'inquiry_exists',
+              message: 'You have already sent an inquiry for this plot.',
+            });
+          }
+        }
         const { rows } = await client.query(
           `INSERT INTO leads (project_id, plot_id, user_id, name, email, phone, message, status)
            VALUES ($1, $2, $3, $4, $5, $6, $7, 'new')

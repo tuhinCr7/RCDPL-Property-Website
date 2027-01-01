@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { errMsg } from "../api";
 
@@ -50,6 +50,9 @@ export default function Login() {
         />
         <button className="btn btn-primary">Login</button>
       </form>
+      <p className="mt-3 mb-0">
+        Don&apos;t have an account? <Link to="/register">Register</Link>
+      </p>
     </div>
   );
 }
