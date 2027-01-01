@@ -75,13 +75,6 @@ export default function WebsiteTranslator() {
   const translationCache = useRef(readCache());
   const [notice, setNotice] = useState('');
 
-  // Start loading the local model while the visitor reads the page instead of
-  // waiting until they press the language switch.
-  useEffect(() => {
-    // API call: POST /api/translation/warm -> server/routes/translation.js; start loading the translation model in the background.
-    api.post('/translation/warm').catch(() => {});
-  }, []);
-
   const restoreEnglish = () => {
     requestId.current += 1;
     observer.current?.disconnect();
@@ -243,7 +236,7 @@ export default function WebsiteTranslator() {
         for (const batch of batches) {
           if (id !== requestId.current) return;
           try {
-            // API call: POST /api/translation/translate -> server/routes/translation.js; translate a batch via the private FastAPI service.
+            // API call: POST /api/translation/translate -> server/routes/translation.js; translate a batch through Groq from the API server.
             const response = await api.post(
               '/translation/translate',
               { contents: batch, target: 'bn', source: 'en' },

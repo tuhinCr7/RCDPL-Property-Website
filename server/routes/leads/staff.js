@@ -61,24 +61,24 @@ export default function createStaffLeadRoutes({ fail, staffOnly }) {
     res.json(rows);
   }));
 
-  /* ---------- STAFF: eligible active agents assigned to a lead's project ---------- */
+  /* ---------- STAFF: all active agents available for manual inquiry assignment ---------- */
   router.get('/:id/eligible-agents', authenticate, staffOnly, asyncHandler(async (req, res) => {
     const id = parsePositiveInt(req.params.id);
     if (!id) return fail(res, 404, 'Lead not found');
 
-    const lead = await pool.query('SELECT id, project_id FROM leads WHERE id = $1', [id]);
+    const lead = await pool.query('SELECT id FROM leads WHERE id = $1', [id]);
     if (!lead.rows[0]) return fail(res, 404, 'Lead not found');
-    if (!lead.rows[0].project_id) return res.json([]);
 
     const { rows } = await pool.query(
       `SELECT u.id, u.username, u.email, u.phone,
-              (SELECT COUNT(*)::int FROM leads l WHERE l.assigned_agent_id = u.id) AS total_clients
-       FROM project_agents pa
-       JOIN users u ON u.id = pa.agent_id
-       WHERE pa.project_id = $1 AND pa.status = 'active'
-         AND u.role = 'agent' AND u.is_active = TRUE
+              (SELECT COUNT(*)::int FROM leads l WHERE l.assigned_agent_id = u.id) AS total_clients,
+              EXISTS (SELECT 1 FROM project_agents pa
+                      WHERE pa.project_id = (SELECT project_id FROM leads WHERE id = $1)
+                        AND pa.agent_id = u.id AND pa.status = 'active') AS assigned_to_project
+       FROM users u
+       WHERE u.role = 'agent' AND u.is_active = TRUE
        ORDER BY total_clients ASC, u.username ASC`,
-      [lead.rows[0].project_id]
+      [id]
     );
     res.json(rows);
   }));

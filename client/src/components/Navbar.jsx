@@ -80,6 +80,9 @@ export default function Navbar() {
       <Link to="/contact" onClick={close}>
         {isBangla ? "যোগাযোগ" : "Contact"}
       </Link>
+      {user?.role === "customer" && <Link to="/my-inquiries" onClick={close}>
+        {isBangla ? "আমার জিজ্ঞাসা" : "My inquiries"}
+      </Link>}
     </>
   );
 

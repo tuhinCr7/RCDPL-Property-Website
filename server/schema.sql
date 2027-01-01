@@ -168,6 +168,64 @@ CREATE TABLE IF NOT EXISTS lead_status_history (
 );
 CREATE INDEX IF NOT EXISTS idx_lead_status_history_inquiry ON lead_status_history(inquiry_id, created_at DESC);
 
+CREATE TABLE IF NOT EXISTS agent_feedback_invitations (
+  id BIGSERIAL PRIMARY KEY,
+  inquiry_id INT NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
+  agent_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash CHAR(64) NOT NULL UNIQUE,
+  token_ciphertext TEXT,
+  issued_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
+  revoked_at TIMESTAMPTZ,
+  CHECK (expires_at > issued_at)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_agent_feedback_invites_active_inquiry
+  ON agent_feedback_invitations(inquiry_id)
+  WHERE used_at IS NULL AND revoked_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_agent_feedback_invites_agent
+  ON agent_feedback_invitations(agent_id, issued_at DESC);
+
+CREATE TABLE IF NOT EXISTS agent_ratings (
+  id SERIAL PRIMARY KEY,
+  inquiry_id INT NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
+  customer_id INT REFERENCES users(id) ON DELETE SET NULL,
+  agent_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  invitation_id BIGINT REFERENCES agent_feedback_invitations(id) ON DELETE SET NULL,
+  rating NUMERIC(2,1) NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  review TEXT NOT NULL DEFAULT '' CHECK (char_length(review) <= 1000),
+  professionalism SMALLINT NOT NULL DEFAULT 3 CHECK (professionalism BETWEEN 1 AND 5),
+  responsiveness SMALLINT NOT NULL DEFAULT 3 CHECK (responsiveness BETWEEN 1 AND 5),
+  communication_quality SMALLINT NOT NULL DEFAULT 3 CHECK (communication_quality BETWEEN 1 AND 5),
+  problem_resolution SMALLINT NOT NULL DEFAULT 3 CHECK (problem_resolution BETWEEN 1 AND 5),
+  recommend BOOLEAN,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (inquiry_id),
+  UNIQUE (invitation_id)
+);
+CREATE INDEX IF NOT EXISTS idx_agent_ratings_agent ON agent_ratings(agent_id, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS inquiry_messages (
+  id BIGSERIAL PRIMARY KEY,
+  inquiry_id INT NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
+  agent_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  sender_role VARCHAR(10) NOT NULL CHECK (sender_role IN ('customer', 'agent')),
+  sender_user_id INT REFERENCES users(id) ON DELETE SET NULL,
+  message TEXT NOT NULL CHECK (char_length(message) BETWEEN 1 AND 2000),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_inquiry_messages_thread ON inquiry_messages(inquiry_id, created_at ASC);
+
+CREATE TABLE IF NOT EXISTS agent_feedback (
+  id SERIAL PRIMARY KEY,
+  inquiry_id INT NOT NULL REFERENCES leads(id) ON DELETE CASCADE,
+  agent_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  message TEXT NOT NULL CHECK (char_length(message) BETWEEN 1 AND 2000),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_agent_feedback_inquiry ON agent_feedback(inquiry_id, created_at DESC);
+
 CREATE TABLE IF NOT EXISTS site_settings (
   key VARCHAR(80) PRIMARY KEY,
   value JSONB NOT NULL DEFAULT '{}'::jsonb,

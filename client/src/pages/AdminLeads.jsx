@@ -115,7 +115,7 @@ export default function AdminLeads() {
     setAssignLoading(true);
     setError('');
     try {
-      // API call: GET /api/leads/{lead.id}/eligible-agents -> server/routes/leads/staff.js; list project-eligible agents.
+      // API call: GET /api/leads/{lead.id}/eligible-agents -> server/routes/leads/staff.js; list every active agent for manual inquiry assignment.
       const { data } = await api.get(`/leads/${lead.id}/eligible-agents`);
       setEligibleAgents(data);
     } catch (e) {
@@ -171,9 +171,7 @@ export default function AdminLeads() {
         <div>
           <p className="eyebrow">CRM & Inquiries</p>
           <h1>Inquiries (Leads)</h1>
-          <p>
-            Review incoming inquiries, assign eligible project agents manually, and monitor every stage.
-          </p>
+            <p>Review incoming inquiries, assign any active agent, and monitor every stage.</p>
         </div>
         {isManager && (
           <Link to="/admin/assignments" className="btn btn-outline-primary">
@@ -267,7 +265,7 @@ export default function AdminLeads() {
               <p className="eyebrow mb-1">Manual Agent Assignment</p>
               <h5 className="mb-1">{assignLead.name}</h5>
               <small className="text-muted">
-                Project: {assignLead.project_name || 'None (unassigned inquiries without a project cannot be assigned to an agent)'}
+                Project: {assignLead.project_name || 'General inquiry'}
               </small>
             </div>
             <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setAssignLead(null)}>
@@ -275,51 +273,45 @@ export default function AdminLeads() {
             </button>
           </div>
 
-          {!assignLead.project_id ? (
-            <div className="alert alert-warning mb-0 mt-2">
-              This inquiry is not linked to a project and must remain unassigned.
+          <form onSubmit={submitAssign} className="row g-3 mt-1 align-items-end">
+            <div className="col-md-5">
+              <label className="form-label small fw-semibold">Active Agent</label>
+              <select
+                className="form-select"
+                value={selectedAgentId}
+                onChange={(e) => setSelectedAgentId(e.target.value)}
+                disabled={assignLoading}
+              >
+                <option value="">Unassigned</option>
+                {eligibleAgents.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.username} ({a.email}) — {a.total_clients} inquiries{a.assigned_to_project ? ' · assigned to this project' : ''}
+                  </option>
+                ))}
+              </select>
+              {!assignLoading && eligibleAgents.length === 0 && (
+                <small className="text-danger d-block mt-1">
+                  No active agents are available.{' '}
+                  <Link to="/admin/agents/new">Create an agent</Link> first.
+                </small>
+              )}
             </div>
-          ) : (
-            <form onSubmit={submitAssign} className="row g-3 mt-1 align-items-end">
-              <div className="col-md-5">
-                <label className="form-label small fw-semibold">Eligible Active Agent</label>
-                <select
-                  className="form-select"
-                  value={selectedAgentId}
-                  onChange={(e) => setSelectedAgentId(e.target.value)}
-                  disabled={assignLoading}
-                >
-                  <option value="">Unassigned</option>
-                  {eligibleAgents.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.username} ({a.email}) — {a.total_clients} clients
-                    </option>
-                  ))}
-                </select>
-                {!assignLoading && eligibleAgents.length === 0 && (
-                  <small className="text-danger d-block mt-1">
-                    No active agents are assigned to this project.{' '}
-                    <Link to="/admin/assignments">Assign agents first.</Link>
-                  </small>
-                )}
-              </div>
-              <div className="col-md-5">
-                <label className="form-label small fw-semibold">Assignment Note (optional)</label>
-                <input
-                  className="form-control"
-                  value={assignNote}
-                  maxLength={500}
-                  onChange={(e) => setAssignNote(e.target.value)}
-                  placeholder="e.g. Call within 2 hours"
-                />
-              </div>
-              <div className="col-md-2">
-                <button className="btn btn-primary w-100" disabled={assignLoading}>
-                  {assignLoading ? 'Saving…' : 'Save'}
-                </button>
-              </div>
-            </form>
-          )}
+            <div className="col-md-5">
+              <label className="form-label small fw-semibold">Assignment Note (optional)</label>
+              <input
+                className="form-control"
+                value={assignNote}
+                maxLength={500}
+                onChange={(e) => setAssignNote(e.target.value)}
+                placeholder="e.g. Call within 2 hours"
+              />
+            </div>
+            <div className="col-md-2">
+              <button className="btn btn-primary w-100" disabled={assignLoading}>
+                {assignLoading ? 'Saving…' : 'Save'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 

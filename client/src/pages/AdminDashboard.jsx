@@ -7,6 +7,7 @@ export default function AdminDashboard() {
     projects: [],
     plots: [],
     leads: [],
+    rankings: [],
   });
   const [error, setError] = useState("");
 
@@ -18,12 +19,14 @@ export default function AdminDashboard() {
       api.get("/plots"),
       // API call: GET /api/leads -> server/routes/leads/staff.js; fetch inquiry totals (staff-only endpoint).
       api.get("/leads"),
+      api.get("/admin/agent-rankings"),
     ])
-      .then(([projects, plots, leads]) =>
+      .then(([projects, plots, leads, rankings]) =>
         setSummary({
           projects: projects.data,
           plots: plots.data,
           leads: leads.data,
+          rankings: rankings.data,
         }),
       )
       .catch(() => setError("Unable to load the dashboard summary."));
@@ -76,6 +79,26 @@ export default function AdminDashboard() {
         ))}
       </div>
       <div className="row g-4">
+        <div className="col-12">
+          <div className="admin-panel">
+            <div className="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+              <div><p className="eyebrow">Agent performance</p><h3 className="mb-1">Agent rankings</h3>
+                <p className="text-muted mb-0">Official positions require five verified reviews; eligible agents use a Bayesian average.</p></div>
+              <Link to="/admin/performance" className="btn btn-outline-primary">Full performance</Link>
+            </div>
+            <div className="table-responsive"><table className="table align-middle mb-0">
+              <thead><tr><th>Rank</th><th>Agent</th><th>Bayesian rating</th><th>Customer reviews</th><th>Contacted</th><th>Converted</th></tr></thead>
+              <tbody>{summary.rankings.length ? summary.rankings.slice(0, 10).map((agent) => <tr key={agent.id}>
+                <td>{agent.eligible ? <strong>#{agent.leaderboard_position}</strong> : <span className="text-muted">Not eligible</span>}</td>
+                <td><Link to={`/admin/agents/${agent.id}`}>{agent.username}</Link></td>
+                <td>{Number(agent.bayesian_rating || 0).toFixed(2)} / 5</td>
+                <td>{agent.eligible ? `${agent.review_count} verified reviews` : `${agent.review_count} / 5 minimum`}</td>
+                <td>{agent.contacted_inquiries}</td>
+                <td>{agent.converted_inquiries}</td>
+              </tr>) : <tr><td colSpan="6" className="text-muted">No agents to rank yet.</td></tr>}</tbody>
+            </table></div>
+          </div>
+        </div>
         <div className="col-lg-7">
           <div className="admin-panel h-100">
             <p className="eyebrow">Quick actions</p>

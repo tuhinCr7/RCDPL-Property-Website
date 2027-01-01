@@ -30,7 +30,7 @@ const agentLinks = [
   ['Agent List', '/admin/agents', Users],
   ['Create Agent', '/admin/agents/new', UserPlus],
   ['Project Assignments', '/admin/assignments', FolderKanban],
-  ['Agent Performance', '/admin/reports', BarChart3],
+  ['Agent Performance', '/admin/performance', BarChart3],
 ];
 
 export default function AdminLayout() {

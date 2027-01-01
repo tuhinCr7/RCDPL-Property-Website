@@ -4,6 +4,7 @@ import { ArrowLeft, Pencil, UserCheck, UserX } from 'lucide-react';
 import api, { errMsg } from '../api';
 import StatusBadge from '../components/StatusBadge';
 import { ACTIVITY_TYPE_MAP, formatDate, formatDateTime, leadStatusLabel } from '../utils/crm';
+import { RatingDistributionChart, RatingTrendChart } from '../components/PerformanceCharts';
 
 export default function AdminAgentDetails() {
   const { id } = useParams();
@@ -15,8 +16,11 @@ export default function AdminAgentDetails() {
   const load = useCallback(async () => {
     try {
       // API call: GET /api/admin/agents/{id} -> server/routes/agents.js; create, read, update, or deactivate agent accounts.
-      const res = await api.get(`/admin/agents/${id}`);
-      setData(res.data);
+      const [res, performance] = await Promise.all([
+        api.get(`/admin/agents/${id}`),
+        api.get(`/admin/performance/agents/${id}`),
+      ]);
+      setData({ ...res.data, performance: performance.data });
       setError('');
     } catch (err) {
       setError(errMsg(err));
@@ -47,7 +51,7 @@ export default function AdminAgentDetails() {
   if (error && !data) return <div className="alert alert-danger">{error}</div>;
   if (!data) return null;
 
-  const { agent, projects, clients, activities, followups, status_history: history } = data;
+  const { agent, projects, clients, activities, followups, status_history: history, performance } = data;
   const activeProjects = projects.filter((p) => p.status === 'active');
   const pendingFollowups = followups.filter((f) => f.followup_status === 'pending');
 
@@ -96,6 +100,32 @@ export default function AdminAgentDetails() {
           </div>
         ))}
       </div>
+
+      <section className="admin-panel mb-4">
+        <div className="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3"><div><p className="eyebrow">Verified customer reviews</p><h2 className="h4 mb-1">Performance report</h2><p className="text-muted mb-0">Bayesian rating uses a five-review prior; official rank starts at five reviews.</p></div>
+          {performance.agent.eligible ? <span className="badge text-bg-success fs-6">Leaderboard #{performance.agent.leaderboard_position}</span> : <span className="badge text-bg-secondary">Not eligible · {performance.agent.review_count}/5 reviews</span>}
+        </div>
+        <div className="row g-3 mb-4">{[
+          ['Average rating', performance.agent.average_rating ? `${Number(performance.agent.average_rating).toFixed(2)} / 5` : 'No reviews'],
+          ['Verified reviews', performance.agent.review_count],
+          ['Assigned inquiries', performance.agent.assigned_inquiries],
+          ['Contacted inquiries', `${performance.agent.contacted_inquiries} (${performance.agent.contact_rate}%)`],
+          ['Successful conversions', `${performance.agent.converted_inquiries} (${performance.agent.conversion_rate}% of contacted)`],
+        ].map(([label, value]) => <div className="col-6 col-xl" key={label}><article className="admin-stat h-100"><span>{label}</span><strong>{value}</strong></article></div>)}</div>
+        <div className="row g-4">
+          <div className="col-md-4"><h3 className="h6">Rating distribution</h3><RatingDistributionChart data={performance.rating_distribution} /></div>
+          <div className="col-md-8"><h3 className="h6">Monthly performance history</h3><RatingTrendChart data={performance.monthly_history} valueKey="average_rating" label="Average rating" /></div>
+        </div>
+        <div className="table-responsive mt-3"><table className="table table-sm mb-0"><thead><tr><th>Month</th><th>Assigned</th><th>Contacted</th><th>Converted</th><th>Reviews</th><th>Average rating</th></tr></thead><tbody>
+          {performance.monthly_history.map((month) => <tr key={month.month}><td>{month.month}</td><td>{month.assigned_inquiries}</td><td>{month.contacted_inquiries}</td><td>{month.converted_inquiries}</td><td>{month.review_count}</td><td>{month.review_count ? Number(month.average_rating).toFixed(2) : '—'}</td></tr>)}
+        </tbody></table></div>
+        <div className="border-top mt-4 pt-3"><h3 className="h6">Customer feedback</h3>
+          {performance.reviews.length ? performance.reviews.map((review) => { const stars = Math.round(Number(review.rating)); return <article key={review.id} className="border-bottom py-2"><div className="d-flex flex-wrap justify-content-between gap-2"><strong>{review.customer_name} · <span className="text-warning">{'★'.repeat(stars)}{'☆'.repeat(5 - stars)}</span></strong><small className="text-muted">{formatDateTime(review.created_at)}{review.project_name ? ` · ${review.project_name}` : ''}{review.plot_number ? ` · Plot ${review.plot_number}` : ''}</small></div><div className="small text-muted mt-1">Professionalism {review.professionalism}/5 · Responsiveness {review.responsiveness}/5 · Communication {review.communication_quality}/5 · Resolution {review.problem_resolution}/5{review.recommend === null ? '' : ` · Recommended: ${review.recommend ? 'Yes' : 'No'}`}</div>{review.review && <p className="small mb-0 mt-1" style={{ whiteSpace: 'pre-wrap' }}>{review.review}</p>}</article>; }) : <p className="text-muted small mb-0">No verified reviews yet.</p>}
+        </div>
+        <div className="border-top mt-3 pt-3"><h3 className="h6">Assigned inquiries</h3><div className="table-responsive"><table className="table table-sm align-middle mb-0"><thead><tr><th>Customer</th><th>Property</th><th>Status</th><th>Contacted</th><th>Converted</th></tr></thead><tbody>
+          {performance.inquiries.length ? performance.inquiries.map((inquiry) => <tr key={inquiry.id}><td>{inquiry.customer_name}</td><td>{inquiry.project_name || '—'}{inquiry.plot_number ? ` · Plot ${inquiry.plot_number}` : ''}</td><td>{inquiry.status}</td><td>{inquiry.was_contacted ? 'Yes' : 'No'}</td><td>{inquiry.status === 'booked' ? 'Yes' : 'No'}</td></tr>) : <tr><td colSpan="5" className="text-muted">No inquiries assigned.</td></tr>}
+        </tbody></table></div></div>
+      </section>
 
       <div className="row g-4 mb-4">
         <div className="col-lg-6">

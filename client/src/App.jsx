@@ -36,6 +36,10 @@ import AgentClientDetail from './pages/AgentClientDetail';
 import AgentFollowups from './pages/AgentFollowups';
 import AgentActivityHistory from './pages/AgentActivityHistory';
 import AgentProfile from './pages/AgentProfile';
+import MyInquiries from './pages/MyInquiries';
+import InquiryDetails from './pages/InquiryDetails';
+import PublicAgentFeedback from './pages/PublicAgentFeedback';
+import AdminAgentPerformance from './pages/AdminAgentPerformance';
 import WebsiteTranslator from './components/WebsiteTranslator';
 
 const MANAGERS = ['content_admin', 'sys_admin', 'super_admin'];
@@ -83,6 +87,7 @@ export default function App() {
             <Route path="agents/:id/edit" element={<AdminAgentForm />} />
             <Route path="assignments" element={<AdminProjectAssignments />} />
             <Route path="reports" element={<AdminAgentReports />} />
+            <Route path="performance" element={<AdminAgentPerformance />} />
             <Route path="site-content" element={<AdminSiteContent />} />
           </Route>
           <Route path="/agent" element={<ProtectedRoute roles={AGENT}><AgentLayout /></ProtectedRoute>}>
@@ -102,6 +107,9 @@ export default function App() {
               <Route path="/" element={<Home />} />
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
+              <Route path="/feedback/:token" element={<PublicAgentFeedback />} />
+              <Route path="/my-inquiries" element={<ProtectedRoute roles={['customer']}><MyInquiries /></ProtectedRoute>} />
+              <Route path="/my-inquiries/:id" element={<ProtectedRoute roles={['customer']}><InquiryDetails /></ProtectedRoute>} />
 
               <Route path="/projects" element={<Projects />} />
               <Route

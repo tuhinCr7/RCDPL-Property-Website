@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, CheckCircle2, Mail, Phone, Save } from 'lucide-react';
+import { ArrowLeft, CheckCheck, CheckCircle2, Mail, Phone, Save, Send } from 'lucide-react';
 import api, { errMsg } from '../api';
 import StatusBadge from '../components/StatusBadge';
 import {
@@ -21,6 +21,11 @@ export default function AgentClientDetail() {
   const [status, setStatus] = useState('new');
   const [statusNote, setStatusNote] = useState('');
   const [notes, setNotes] = useState('');
+  const [feedbackMessage, setFeedbackMessage] = useState('');
+  const [reply, setReply] = useState('');
+  const [feedbackUrl, setFeedbackUrl] = useState('');
+  const [feedbackExpiry, setFeedbackExpiry] = useState('');
+  const [copiedLink, setCopiedLink] = useState(false);
   const [activity, setActivity] = useState({
     activity_type: 'phone_call',
     description: '',
@@ -82,6 +87,65 @@ export default function AgentClientDetail() {
     }
   };
 
+  const sendFeedback = async (event) => {
+    event.preventDefault();
+    setSaving(true);
+    setError('');
+    setNotice('');
+    try {
+      await api.post(`/agent/clients/${id}/feedback`, { message: feedbackMessage });
+      setFeedbackMessage('');
+      setNotice('Your update is available in the customer’s My inquiries page.');
+      load();
+    } catch (err) {
+      setError(errMsg(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const sendReply = async (event) => {
+    event.preventDefault();
+    setSaving(true);
+    setError('');
+    try {
+      await api.post(`/agent/clients/${id}/messages`, { message: reply });
+      setReply('');
+      setNotice('Message sent to the customer.');
+      await load();
+    } catch (err) {
+      setError(errMsg(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const createFeedbackInvitation = async () => {
+    setSaving(true);
+    setError('');
+    setNotice('');
+    setCopiedLink(false);
+    try {
+      const { data } = await api.post(`/agent/clients/${id}/feedback-invitation`);
+      setFeedbackUrl(`${window.location.origin}${data.feedback_path}`);
+      setFeedbackExpiry(data.expires_at);
+      setNotice('One-time feedback link created. Share it with the customer directly.');
+    } catch (err) {
+      setError(errMsg(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const copyFeedbackLink = async () => {
+    try {
+      await navigator.clipboard.writeText(feedbackUrl);
+      setCopiedLink(true);
+    } catch {
+      setError('Unable to copy automatically. Select and copy the link shown below.');
+    }
+  };
+
   const addActivity = async (event) => {
     event.preventDefault();
     setSaving(true);
@@ -119,8 +183,9 @@ export default function AgentClientDetail() {
   if (error && !data) return <div className="alert alert-danger">{error}</div>;
   if (!data) return null;
 
-  const { client, status_history: history, activities } = data;
+  const { client, status_history: history, activities, feedback = [], messages = [] } = data;
   const followups = activities.filter((a) => a.next_followup);
+  const isResolved = client.status === 'closed';
 
   return (
     <>
@@ -206,6 +271,43 @@ export default function AgentClientDetail() {
                 <Save size={15} /> Save Notes
               </button>
             </form>
+
+            <form className="admin-panel" onSubmit={sendFeedback}>
+              <h5 className="mb-2">Send Inquiry Update to Customer</h5>
+              <p className="small text-muted">This message appears in the customer’s My inquiries page. Review invitations are sent separately.</p>
+              {feedback.length > 0 && <div className="small border-start border-3 ps-2 mb-3">
+                <strong>Most recent message sent</strong>
+                <div style={{ whiteSpace: 'pre-wrap' }}>{feedback[0].message}</div>
+                <span className="text-muted">{formatDateTime(feedback[0].created_at)}</span>
+              </div>}
+              <textarea
+                className="form-control mb-3"
+                rows={4}
+                required
+                maxLength={2000}
+                value={feedbackMessage}
+                onChange={(e) => setFeedbackMessage(e.target.value)}
+                placeholder="Share an update, answer, or next steps with the customer…"
+              />
+              <button className="btn btn-primary" disabled={saving}>Send Feedback</button>
+            </form>
+
+            <section className="admin-panel">
+              <h5 className="mb-2">Invite Customer to Rate Your Service</h5>
+              <p className="small text-muted">This is a separate, one-time evaluation invitation. Share it after the customer’s inquiry has been resolved.</p>
+              {!isResolved ? <p className="small mb-0">Set this inquiry to Resolved before creating an evaluation invitation.</p> : <button type="button" className="btn btn-primary d-inline-flex align-items-center gap-2" disabled={saving} onClick={createFeedbackInvitation}>
+                <Send size={15} /> Create review link
+              </button>}
+              {feedbackUrl && <div className="mt-3">
+                <label className="form-label small fw-semibold" htmlFor="agent-review-link">Share this link with the customer · expires {formatDateTime(feedbackExpiry)}</label>
+                <div className="input-group">
+                  <input id="agent-review-link" className="form-control" readOnly value={feedbackUrl} onFocus={(event) => event.target.select()} />
+                  <button type="button" className="btn btn-outline-primary" onClick={copyFeedbackLink}>
+                    {copiedLink ? <CheckCheck size={16} /> : 'Copy link'}
+                  </button>
+                </div>
+              </div>}
+            </section>
           </div>
         </div>
 
@@ -250,6 +352,23 @@ export default function AgentClientDetail() {
               </div>
               <button className="btn btn-primary mt-3" disabled={saving}>Record Activity</button>
             </form>
+
+            <section className="admin-table-card">
+              <div className="p-3 border-bottom"><h5 className="mb-0">Conversation with Customer</h5></div>
+              <div className="p-3">
+                <div className="border rounded p-3 mb-3" style={{ maxHeight: 320, overflowY: 'auto' }}>
+                  {messages.length ? messages.map((entry) => <article key={entry.id} className="border-bottom py-2 small">
+                    <div className="d-flex justify-content-between gap-2"><strong>{entry.sender_role === 'agent' ? 'You' : client.name}</strong><span className="text-muted">{formatDateTime(entry.created_at)}</span></div>
+                    <div className="mt-1" style={{ whiteSpace: 'pre-wrap' }}>{entry.message}</div>
+                  </article>) : <p className="text-muted small mb-0">No messages yet. Send a message using the feedback invitation link or reply here.</p>}
+                </div>
+                <form onSubmit={sendReply}>
+                  <label className="form-label small fw-semibold" htmlFor="client-reply">Message to customer</label>
+                  <textarea id="client-reply" className="form-control mb-2" rows={3} maxLength={2000} required value={reply} onChange={(event) => setReply(event.target.value)} placeholder="Reply to the customer…" />
+                  <button className="btn btn-outline-primary" disabled={saving}>Send message</button>
+                </form>
+              </div>
+            </section>
 
             <section className="admin-table-card">
               <div className="p-3 border-bottom"><h5 className="mb-0">Follow-up Schedule</h5></div>

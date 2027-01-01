@@ -6,15 +6,20 @@
  * GET    /api/agent/clients/:id - read one assigned client and its history.
  * PATCH  /api/agent/clients/:id/status - update an assigned lead status.
  * PATCH  /api/agent/clients/:id/notes - update an assigned lead's notes.
+ * POST   /api/agent/clients/:id/feedback - send customer-visible feedback about an assigned inquiry.
+ * POST   /api/agent/clients/:id/messages - reply in an inquiry's customer conversation.
+ * POST   /api/agent/clients/:id/feedback-invitation - explicitly issue a one-use customer review link.
  * POST   /api/agent/clients/:id/activities - record a client interaction.
  * GET    /api/agent/activities - list the agent's client activities.
  * GET    /api/agent/followups - list the agent's follow-ups.
  * PATCH  /api/agent/followups/:activityId - update a follow-up.
  */
 import express from 'express';
+import { randomBytes } from 'node:crypto';
 import { pool } from '../db.js';
 import { authenticate, requireRole } from '../middleware/auth.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
+import { encryptFeedbackToken, hashFeedbackToken } from '../utils/feedbackTokens.js';
 import {
   ACTIVITY_TYPES,
   LEAD_STATUSES,
@@ -80,6 +85,82 @@ router.get('/dashboard', asyncHandler(async (req, res) => {
     upcoming_followups: upcomingRes.rows,
     recent_activities: recentRes.rows,
   });
+}));
+
+router.get('/performance', asyncHandler(async (req, res) => {
+  const agentId = req.user.id;
+  const [summaryRes, reviewsRes, distributionRes, monthlyRes] = await Promise.all([
+    pool.query(
+      `WITH reviews AS (
+         SELECT r.agent_id, COUNT(*)::int AS review_count, AVG(r.rating)::numeric AS average_rating
+         FROM agent_ratings r LEFT JOIN agent_feedback_invitations i ON i.id = r.invitation_id
+         WHERE r.customer_id IS NOT NULL OR i.used_at IS NOT NULL GROUP BY r.agent_id
+       ), leads_summary AS (
+         SELECT assigned_agent_id AS agent_id, COUNT(*)::int AS assigned_inquiries,
+                COUNT(*) FILTER (WHERE status IN ('contacted', 'interested', 'site_visit_scheduled', 'negotiation', 'booked', 'closed'))::int AS contacted_inquiries,
+                COUNT(*) FILTER (WHERE status = 'booked')::int AS converted_inquiries
+         FROM leads WHERE assigned_agent_id IS NOT NULL GROUP BY assigned_agent_id
+       ), prior AS (
+         SELECT COALESCE(AVG(r.rating), 3.0)::numeric AS average_rating
+         FROM agent_ratings r LEFT JOIN agent_feedback_invitations i ON i.id = r.invitation_id
+         WHERE r.customer_id IS NOT NULL OR i.used_at IS NOT NULL
+       ), scored AS (
+         SELECT u.id, u.username, COALESCE(r.review_count, 0)::int AS review_count,
+                ROUND(r.average_rating, 2) AS average_rating,
+                COALESCE(l.assigned_inquiries, 0)::int AS assigned_inquiries,
+                COALESCE(l.contacted_inquiries, 0)::int AS contacted_inquiries,
+                COALESCE(l.converted_inquiries, 0)::int AS converted_inquiries,
+                ROUND(((COALESCE(r.average_rating, prior.average_rating) * COALESCE(r.review_count, 0)
+                  + prior.average_rating * 5) / (COALESCE(r.review_count, 0) + 5))::numeric, 2) AS bayesian_rating
+         FROM users u LEFT JOIN reviews r ON r.agent_id = u.id
+         LEFT JOIN leads_summary l ON l.agent_id = u.id CROSS JOIN prior WHERE u.role = 'agent'
+       ), ranked AS (
+         SELECT scored.*, ROW_NUMBER() OVER (ORDER BY (review_count >= 5) DESC, bayesian_rating DESC,
+           review_count DESC, username ASC)::int AS position FROM scored
+       )
+       SELECT *, review_count >= 5 AS eligible,
+              CASE WHEN review_count >= 5 THEN position ELSE NULL END AS leaderboard_position,
+              CASE WHEN assigned_inquiries > 0 THEN ROUND(contacted_inquiries::numeric / assigned_inquiries * 100, 1) ELSE 0 END AS contact_rate,
+              CASE WHEN contacted_inquiries > 0 THEN ROUND(converted_inquiries::numeric / contacted_inquiries * 100, 1) ELSE 0 END AS conversion_rate
+       FROM ranked WHERE id = $1`,
+      [agentId]
+    ),
+    pool.query(
+      `SELECT r.id, r.rating, r.review, r.professionalism, r.responsiveness,
+              r.communication_quality, r.problem_resolution, r.recommend, r.created_at, p.name AS project_name, pl.plot_number
+       FROM agent_ratings r LEFT JOIN agent_feedback_invitations i ON i.id = r.invitation_id
+       JOIN leads l ON l.id = r.inquiry_id LEFT JOIN projects p ON p.id = l.project_id
+       LEFT JOIN plots pl ON pl.id = l.plot_id
+       WHERE r.agent_id = $1 AND (r.customer_id IS NOT NULL OR i.used_at IS NOT NULL) ORDER BY r.created_at DESC`,
+      [agentId]
+    ),
+    pool.query(
+      `SELECT stars.rating, COUNT(r.id) FILTER (WHERE r.customer_id IS NOT NULL OR i.used_at IS NOT NULL)::int AS review_count
+       FROM generate_series(1, 5) AS stars(rating)
+       LEFT JOIN agent_ratings r ON r.agent_id = $1 AND ROUND(r.rating)::int = stars.rating
+       LEFT JOIN agent_feedback_invitations i ON i.id = r.invitation_id
+       GROUP BY stars.rating ORDER BY stars.rating`,
+      [agentId]
+    ),
+    pool.query(
+      `WITH months AS (
+         SELECT generate_series(date_trunc('month', NOW()) - INTERVAL '11 months', date_trunc('month', NOW()), INTERVAL '1 month') AS month
+       ), review_months AS (
+         SELECT date_trunc('month', r.created_at) AS month, COUNT(*)::int AS review_count,
+                ROUND(AVG(r.rating)::numeric, 2) AS average_rating
+         FROM agent_ratings r LEFT JOIN agent_feedback_invitations i ON i.id = r.invitation_id
+         WHERE r.agent_id = $1 AND (r.customer_id IS NOT NULL OR i.used_at IS NOT NULL)
+           AND r.created_at >= date_trunc('month', NOW()) - INTERVAL '11 months'
+         GROUP BY date_trunc('month', r.created_at)
+       )
+       SELECT to_char(months.month, 'YYYY-MM') AS month,
+              COALESCE(review_months.review_count, 0)::int AS review_count,
+              COALESCE(review_months.average_rating, 0) AS average_rating
+       FROM months LEFT JOIN review_months USING (month) ORDER BY months.month`,
+      [agentId]
+    ),
+  ]);
+  res.json({ performance: summaryRes.rows[0], reviews: reviewsRes.rows, rating_distribution: distributionRes.rows, monthly_trends: monthlyRes.rows });
 }));
 
 /* ---------- MY PROJECTS (read-only) ---------- */
@@ -193,7 +274,7 @@ router.get('/clients/:id', asyncHandler(async (req, res) => {
   );
   if (!clientRes.rows[0]) return res.status(404).json({ message: 'Client not found' });
 
-  const [historyRes, activitiesRes] = await Promise.all([
+  const [historyRes, activitiesRes, feedbackRes, messagesRes] = await Promise.all([
     pool.query(
       `SELECT h.*, u.username AS updated_by_name, u.role AS updated_by_role
        FROM lead_status_history h
@@ -210,12 +291,30 @@ router.get('/clients/:id', asyncHandler(async (req, res) => {
        ORDER BY ca.created_at DESC`,
       [id]
     ),
+    pool.query(
+      `SELECT af.id, af.message, af.created_at, u.username AS agent_name
+       FROM agent_feedback af JOIN users u ON u.id = af.agent_id
+       WHERE af.inquiry_id = $1 AND af.agent_id = $2
+       ORDER BY af.created_at DESC`,
+      [id, req.user.id]
+    ),
+    pool.query(
+      `SELECT m.id, m.sender_role, m.message, m.created_at, u.username AS sender_name
+       FROM inquiry_messages m LEFT JOIN users u ON u.id = m.sender_user_id
+       WHERE m.inquiry_id = $1 AND m.agent_id = $2 ORDER BY m.created_at ASC`,
+      [id, req.user.id]
+    ),
   ]);
 
   res.json({
     client: clientRes.rows[0],
     status_history: historyRes.rows,
     activities: activitiesRes.rows,
+    feedback: feedbackRes.rows,
+    messages: messagesRes.rows.map((message) => ({
+      ...message,
+      sender_name: message.sender_role === 'agent' ? 'You' : (message.sender_name || 'Customer'),
+    })),
   });
 }));
 
@@ -287,6 +386,92 @@ router.patch('/clients/:id/notes', asyncHandler(async (req, res) => {
 }));
 
 /* ---------- RECORD CLIENT ACTIVITY / SCHEDULE FOLLOW-UP ---------- */
+router.post('/clients/:id/feedback', asyncHandler(async (req, res) => {
+  const agentId = req.user.id;
+  const id = parsePositiveInt(req.params.id);
+  const message = String(req.body?.message || '').trim();
+  if (!id) return res.status(404).json({ message: 'Client not found' });
+  if (!message || message.length > 2000) {
+    return res.status(400).json({ message: 'Feedback is required (max 2000 characters)' });
+  }
+  const { rows } = await pool.query(
+    `INSERT INTO agent_feedback (inquiry_id, agent_id, message)
+     SELECT id, $2, $3 FROM leads WHERE id = $1 AND assigned_agent_id = $2
+     RETURNING id, inquiry_id, agent_id, message, created_at`,
+    [id, agentId, message]
+  );
+  if (!rows[0]) return res.status(404).json({ message: 'Client not found' });
+  res.status(201).json(rows[0]);
+}));
+
+router.post('/clients/:id/messages', asyncHandler(async (req, res) => {
+  const agentId = req.user.id;
+  const inquiryId = parsePositiveInt(req.params.id);
+  const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+  if (!inquiryId) return res.status(404).json({ message: 'Client not found' });
+  if (!message || message.length > 2000) return res.status(400).json({ message: 'Message is required (max 2000 characters)' });
+  const { rows } = await pool.query(
+    `INSERT INTO inquiry_messages (inquiry_id, agent_id, sender_role, sender_user_id, message)
+     SELECT id, $2, 'agent', $2, $3 FROM leads WHERE id = $1 AND assigned_agent_id = $2
+     RETURNING id, sender_role, message, created_at`,
+    [inquiryId, agentId, message]
+  );
+  if (!rows[0]) return res.status(404).json({ message: 'Client not found' });
+  res.status(201).json({ ...rows[0], sender_name: 'You' });
+}));
+
+router.post('/clients/:id/feedback-invitation', asyncHandler(async (req, res) => {
+  const agentId = req.user.id;
+  const inquiryId = parsePositiveInt(req.params.id);
+  if (!inquiryId) return res.status(404).json({ message: 'Client not found' });
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      `SELECT l.id, l.status,
+              EXISTS (SELECT 1 FROM lead_status_history h WHERE h.inquiry_id = l.id AND h.new_status = 'contacted') AS was_contacted
+       FROM leads l WHERE l.id = $1 AND l.assigned_agent_id = $2 FOR UPDATE`,
+      [inquiryId, agentId]
+    );
+    const lead = rows[0];
+    if (!lead) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ message: 'Client not found' });
+    }
+    if (lead.status !== 'closed') {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ message: 'Resolve the inquiry before inviting the customer to evaluate your service.' });
+    }
+    const existingReview = await client.query('SELECT id FROM agent_ratings WHERE inquiry_id = $1', [inquiryId]);
+    if (existingReview.rows[0]) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ message: 'This inquiry already has a customer review.' });
+    }
+
+    await client.query(
+      `UPDATE agent_feedback_invitations SET revoked_at = NOW()
+       WHERE inquiry_id = $1 AND used_at IS NULL AND revoked_at IS NULL`,
+      [inquiryId]
+    );
+    const token = randomBytes(32).toString('base64url');
+    const tokenHash = hashFeedbackToken(token);
+    const { rows: invitationRows } = await client.query(
+      `INSERT INTO agent_feedback_invitations (inquiry_id, agent_id, token_hash, token_ciphertext, expires_at)
+       VALUES ($1, $2, $3, $4, NOW() + INTERVAL '30 days')
+       RETURNING expires_at`,
+      [inquiryId, agentId, tokenHash, encryptFeedbackToken(token)]
+    );
+    await client.query('COMMIT');
+    res.status(201).json({ feedback_path: `/feedback/${token}`, expires_at: invitationRows[0].expires_at });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}));
+
 router.post('/clients/:id/activities', asyncHandler(async (req, res) => {
   const agentId = req.user.id;
   const id = parsePositiveInt(req.params.id);

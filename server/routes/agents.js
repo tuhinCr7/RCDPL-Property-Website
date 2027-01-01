@@ -28,6 +28,48 @@ import {
 
 const router = express.Router();
 
+const RANKING_SQL = `
+  WITH review_stats AS (
+    SELECT r.agent_id, COUNT(*)::int AS review_count, AVG(r.rating)::numeric AS average_rating
+    FROM agent_ratings r
+    LEFT JOIN agent_feedback_invitations i ON i.id = r.invitation_id
+    WHERE r.customer_id IS NOT NULL OR i.used_at IS NOT NULL
+    GROUP BY r.agent_id
+  ), lead_stats AS (
+    SELECT assigned_agent_id AS agent_id, COUNT(*)::int AS assigned_inquiries,
+           COUNT(*) FILTER (WHERE status IN ('contacted', 'interested', 'site_visit_scheduled', 'negotiation', 'booked', 'closed'))::int AS contacted_inquiries,
+           COUNT(*) FILTER (WHERE status = 'booked')::int AS converted_inquiries
+    FROM leads WHERE assigned_agent_id IS NOT NULL GROUP BY assigned_agent_id
+  ), prior AS (
+    SELECT COALESCE(AVG(r.rating), 3.0)::numeric AS average_rating
+    FROM agent_ratings r
+    LEFT JOIN agent_feedback_invitations i ON i.id = r.invitation_id
+    WHERE r.customer_id IS NOT NULL OR i.used_at IS NOT NULL
+  ), scored AS (
+    SELECT u.id, u.username, u.email, u.phone, u.is_active,
+           COALESCE(rs.review_count, 0)::int AS review_count,
+           ROUND(rs.average_rating, 2) AS average_rating,
+           COALESCE(ls.assigned_inquiries, 0)::int AS assigned_inquiries,
+           COALESCE(ls.contacted_inquiries, 0)::int AS contacted_inquiries,
+           COALESCE(ls.converted_inquiries, 0)::int AS converted_inquiries,
+           ROUND(((COALESCE(rs.average_rating, prior.average_rating) * COALESCE(rs.review_count, 0)
+             + prior.average_rating * 5) / (COALESCE(rs.review_count, 0) + 5))::numeric, 2) AS bayesian_rating
+    FROM users u LEFT JOIN review_stats rs ON rs.agent_id = u.id
+    LEFT JOIN lead_stats ls ON ls.agent_id = u.id CROSS JOIN prior
+    WHERE u.role = 'agent'
+  ), positioned AS (
+    SELECT scored.*,
+           ROW_NUMBER() OVER (ORDER BY (review_count >= 5) DESC, bayesian_rating DESC,
+             review_count DESC, username ASC)::int AS all_position
+    FROM scored
+  )
+  SELECT positioned.*, (review_count >= 5) AS eligible,
+         CASE WHEN review_count >= 5 THEN all_position ELSE NULL END AS leaderboard_position,
+         CASE WHEN assigned_inquiries > 0 THEN ROUND(contacted_inquiries::numeric / assigned_inquiries * 100, 1) ELSE 0 END AS contact_rate,
+         CASE WHEN contacted_inquiries > 0 THEN ROUND(converted_inquiries::numeric / contacted_inquiries * 100, 1) ELSE 0 END AS conversion_rate
+  FROM positioned
+  ORDER BY (review_count >= 5) DESC, bayesian_rating DESC, review_count DESC, username ASC`;
+
 // Every route under /api/admin requires an authenticated manager/admin.
 router.use(authenticate, requireRole(...MANAGERS));
 
@@ -446,6 +488,114 @@ router.patch('/assignments/:id/activate', asyncHandler(async (req, res) => {
 }));
 
 /* ---------- PERFORMANCE REPORTS ---------- */
+
+router.get('/agent-rankings', asyncHandler(async (req, res) => {
+  const { rows } = await pool.query(RANKING_SQL);
+  res.json(rows);
+}));
+
+router.get('/performance', asyncHandler(async (req, res) => {
+  const [metricsRes, rankingsRes, distributionRes, trendsRes] = await Promise.all([
+    pool.query(
+      `SELECT (SELECT COUNT(*)::int FROM users WHERE role = 'agent') AS total_agents,
+              (SELECT COUNT(*)::int FROM agent_ratings r LEFT JOIN agent_feedback_invitations i ON i.id = r.invitation_id
+               WHERE r.customer_id IS NOT NULL OR i.used_at IS NOT NULL) AS total_reviews,
+              (SELECT COALESCE(ROUND(AVG(r.rating)::numeric, 2), 0) FROM agent_ratings r
+               LEFT JOIN agent_feedback_invitations i ON i.id = r.invitation_id
+               WHERE r.customer_id IS NOT NULL OR i.used_at IS NOT NULL) AS average_rating,
+              (SELECT COUNT(*)::int FROM leads WHERE status IN ('contacted', 'interested', 'site_visit_scheduled', 'negotiation', 'booked', 'closed')) AS contacted_inquiries`
+    ),
+    pool.query(RANKING_SQL),
+    pool.query(
+      `SELECT stars.rating, COUNT(r.id) FILTER (WHERE r.customer_id IS NOT NULL OR i.used_at IS NOT NULL)::int AS review_count
+       FROM generate_series(1, 5) AS stars(rating)
+       LEFT JOIN agent_ratings r ON ROUND(r.rating)::int = stars.rating
+       LEFT JOIN agent_feedback_invitations i ON i.id = r.invitation_id
+       GROUP BY stars.rating ORDER BY stars.rating`
+    ),
+    pool.query(
+      `WITH months AS (
+         SELECT generate_series(date_trunc('month', NOW()) - INTERVAL '11 months', date_trunc('month', NOW()), INTERVAL '1 month') AS month
+       ), review_months AS (
+         SELECT date_trunc('month', r.created_at) AS month, COUNT(*)::int AS review_count,
+                ROUND(AVG(r.rating)::numeric, 2) AS average_rating
+         FROM agent_ratings r LEFT JOIN agent_feedback_invitations i ON i.id = r.invitation_id
+         WHERE (r.customer_id IS NOT NULL OR i.used_at IS NOT NULL)
+           AND r.created_at >= date_trunc('month', NOW()) - INTERVAL '11 months'
+         GROUP BY date_trunc('month', r.created_at)
+       )
+       SELECT to_char(months.month, 'YYYY-MM') AS month,
+              COALESCE(review_months.review_count, 0)::int AS review_count,
+              COALESCE(review_months.average_rating, 0) AS average_rating
+       FROM months LEFT JOIN review_months USING (month) ORDER BY months.month`
+    ),
+  ]);
+  res.json({ ...metricsRes.rows[0], rankings: rankingsRes.rows, rating_distribution: distributionRes.rows, monthly_trends: trendsRes.rows });
+}));
+
+router.get('/performance/agents/:id', asyncHandler(async (req, res) => {
+  const agentId = parsePositiveInt(req.params.id);
+  if (!agentId) return res.status(404).json({ message: 'Agent not found' });
+  const [rankingsRes, reviewsRes, distributionRes, inquiriesRes, monthlyRes] = await Promise.all([
+    pool.query(`${RANKING_SQL.replace(/;$/, '')} `),
+    pool.query(
+      `SELECT r.id, r.rating, r.review, r.professionalism, r.responsiveness,
+              r.communication_quality, r.problem_resolution, r.recommend, r.created_at, COALESCE(l.name, 'Customer') AS customer_name,
+              p.name AS project_name, pl.plot_number
+       FROM agent_ratings r LEFT JOIN agent_feedback_invitations i ON i.id = r.invitation_id
+       JOIN leads l ON l.id = r.inquiry_id LEFT JOIN projects p ON p.id = l.project_id
+       LEFT JOIN plots pl ON pl.id = l.plot_id
+       WHERE r.agent_id = $1 AND (r.customer_id IS NOT NULL OR i.used_at IS NOT NULL) ORDER BY r.created_at DESC`,
+      [agentId]
+    ),
+    pool.query(
+      `SELECT stars.rating, COUNT(r.id) FILTER (WHERE r.customer_id IS NOT NULL OR i.used_at IS NOT NULL)::int AS review_count
+       FROM generate_series(1, 5) AS stars(rating)
+       LEFT JOIN agent_ratings r ON r.agent_id = $1 AND ROUND(r.rating)::int = stars.rating
+       LEFT JOIN agent_feedback_invitations i ON i.id = r.invitation_id
+       GROUP BY stars.rating ORDER BY stars.rating`,
+      [agentId]
+    ),
+    pool.query(
+      `SELECT l.id, l.name AS customer_name, l.status, l.created_at, p.name AS project_name, pl.plot_number,
+              EXISTS (SELECT 1 FROM lead_status_history h WHERE h.inquiry_id = l.id AND h.new_status = 'contacted') AS was_contacted
+       FROM leads l LEFT JOIN projects p ON p.id = l.project_id LEFT JOIN plots pl ON pl.id = l.plot_id
+       WHERE l.assigned_agent_id = $1 ORDER BY l.created_at DESC`,
+      [agentId]
+    ),
+    pool.query(
+      `WITH months AS (
+         SELECT generate_series(date_trunc('month', NOW()) - INTERVAL '11 months', date_trunc('month', NOW()), INTERVAL '1 month') AS month
+       ), lead_months AS (
+         SELECT date_trunc('month', created_at) AS month, COUNT(*)::int AS assigned_inquiries,
+                COUNT(*) FILTER (WHERE status IN ('contacted', 'interested', 'site_visit_scheduled', 'negotiation', 'booked', 'closed'))::int AS contacted_inquiries,
+                COUNT(*) FILTER (WHERE status = 'booked')::int AS converted_inquiries
+         FROM leads WHERE assigned_agent_id = $1
+           AND created_at >= date_trunc('month', NOW()) - INTERVAL '11 months'
+         GROUP BY date_trunc('month', created_at)
+       ), review_months AS (
+         SELECT date_trunc('month', r.created_at) AS month, COUNT(*)::int AS review_count,
+                ROUND(AVG(r.rating)::numeric, 2) AS average_rating
+         FROM agent_ratings r LEFT JOIN agent_feedback_invitations i ON i.id = r.invitation_id
+         WHERE r.agent_id = $1 AND (r.customer_id IS NOT NULL OR i.used_at IS NOT NULL)
+           AND r.created_at >= date_trunc('month', NOW()) - INTERVAL '11 months'
+         GROUP BY date_trunc('month', r.created_at)
+       )
+       SELECT to_char(months.month, 'YYYY-MM') AS month,
+              COALESCE(l.assigned_inquiries, 0)::int AS assigned_inquiries,
+              COALESCE(l.contacted_inquiries, 0)::int AS contacted_inquiries,
+              COALESCE(l.converted_inquiries, 0)::int AS converted_inquiries,
+              COALESCE(r.review_count, 0)::int AS review_count,
+              COALESCE(r.average_rating, 0) AS average_rating
+       FROM months LEFT JOIN lead_months l USING (month) LEFT JOIN review_months r USING (month)
+       ORDER BY months.month`,
+      [agentId]
+    ),
+  ]);
+  const agent = rankingsRes.rows.find((row) => row.id === agentId);
+  if (!agent) return res.status(404).json({ message: 'Agent not found' });
+  res.json({ agent, reviews: reviewsRes.rows, rating_distribution: distributionRes.rows, inquiries: inquiriesRes.rows, monthly_history: monthlyRes.rows });
+}));
 
 router.get('/reports/agents', asyncHandler(async (req, res) => {
   const agentId = req.query.agentId ? parsePositiveInt(req.query.agentId) : null;

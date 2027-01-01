@@ -11,7 +11,7 @@ import { parsePositiveInt } from '../../utils/crm.js';
 export default function createAdminLeadRoutes({ fail, managersOnly }) {
   const router = express.Router();
 
-  /* ---------- MANAGERS: manually assign or reassign an inquiry to an eligible agent ---------- */
+  /* ---------- MANAGERS: manually assign or reassign an inquiry to any active agent ---------- */
   router.post('/:id/assign', authenticate, managersOnly, asyncHandler(async (req, res) => {
     const id = parsePositiveInt(req.params.id);
     if (!id) return fail(res, 404, 'Lead not found');
@@ -34,21 +34,14 @@ export default function createAdminLeadRoutes({ fail, managersOnly }) {
       }
 
       if (!unassign) {
-        if (!lead.project_id) {
-          await client.query('ROLLBACK');
-          return fail(res, 400, 'Inquiries without a project cannot be assigned to an agent');
-        }
         const eligible = await client.query(
-          `SELECT u.id, u.username
-           FROM project_agents pa
-           JOIN users u ON u.id = pa.agent_id
-           WHERE pa.project_id = $1 AND pa.agent_id = $2
-             AND pa.status = 'active' AND u.role = 'agent' AND u.is_active = TRUE`,
-          [lead.project_id, agentId]
+          `SELECT id, username FROM users
+           WHERE id = $1 AND role = 'agent' AND is_active = TRUE`,
+          [agentId]
         );
         if (!eligible.rows[0]) {
           await client.query('ROLLBACK');
-          return fail(res, 400, 'Only active agents assigned to this project can receive this inquiry');
+          return fail(res, 400, 'Select an active agent account');
         }
       }
 

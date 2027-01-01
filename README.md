@@ -1,6 +1,6 @@
 # RCPDL Property Website
 
-RCPDL is a real estate website and internal CRM for RC Property Development Ltd. It has a React website, an Express API, a PostgreSQL database, and an optional private Python service for English/Bengali translation.
+RCPDL is a real estate website and internal CRM for RC Property Development Ltd. It has a React website, an Express API, a PostgreSQL database, and optional server-side Groq translation.
 
 ## What the project does
 
@@ -8,15 +8,14 @@ RCPDL is a real estate website and internal CRM for RC Property Development Ltd.
 - Lets customers register, sign in, and send inquiries.
 - Provides manager tools for projects, plots, inquiries, homepage content, agents, and project assignments.
 - Provides an agent workspace for assigned clients, notes, activities, and follow-ups.
-- Can translate rendered English website content into Bengali using local models. Translation is optional; the English site works without it.
+- Can translate rendered English website content into Bengali through Groq. Translation is optional; the English site works without it.
 
 ## Requirements
 
 - Node.js and npm
 - PostgreSQL
-- Python 3.13 and pip if you want to run translation
 
-Use a terminal from the repository root for the commands below. Keep the API, client, and optional translation service running in separate terminals during development.
+Use a terminal from the repository root for the commands below. Keep the API and client running in separate terminals during development.
 
 ## 1. Create the database
 
@@ -108,44 +107,7 @@ node scripts/seed.js
 
 ## Translation setup
 
-Translation is an optional, self-hosted service. The browser asks the Express API for translations; the API privately calls FastAPI. The model service is not called directly by the browser.
-
-### Local setup
-
-1. Copy the translation service environment template:
-
-   ```bash
-   cp translation-service/.env.example translation-service/.env
-   ```
-
-2. Choose a long random token. Put the **same exact value** in `translation-service/.env` and `server/.env` as `TRANSLATION_INTERNAL_TOKEN`.
-
-3. In `server/.env`, set the private service URL:
-
-   ```text
-   TRANSLATION_SERVICE_URL=http://127.0.0.1:8000
-   ```
-
-4. In another terminal, create the Python environment and install its dependencies:
-
-   ```bash
-   cd translation-service
-   python3.13 -m venv .venv
-   source .venv/bin/activate
-   pip install -r requirements.txt
-   ```
-
-5. Start FastAPI from the `translation-service` directory:
-
-   ```bash
-   uvicorn app:app --env-file .env --host 127.0.0.1 --port 8000
-   ```
-
-6. Start or restart the Express API after setting its translation variables. Use the website language switch to request Bengali.
-
-The first model use downloads the model files from Hugging Face and can take time; later requests reuse the loaded model. The service supports English-to-Bengali and Bengali-to-English. It uses local open-source models and does not require a translation API key or cloud translation account. The browser has its own translation cache; the optional `translations.sql` migration enables a persistent API-side cache.
-
-Keep the Python service private. Do not put `TRANSLATION_INTERNAL_TOKEN` or `TRANSLATION_SERVICE_URL` in a `VITE_*` variable. For hosted deployments, configure the translation service and API on a private network, and use a suitable amount of memory for model inference.
+The browser asks the Express API for translations. The API calls Groq’s OpenAI-compatible chat completions endpoint; the browser never receives the Groq key. Set `GROQ_API_KEY` in `server/.env` and restart the API. `GROQ_TRANSLATION_MODEL` defaults to `openai/gpt-oss-20b`. The English site continues to work if the key is absent. The browser and optional PostgreSQL cache reduce repeated requests.
 
 ## How requests move through the app
 
@@ -167,7 +129,7 @@ The translation path is:
 ```text
 WebsiteTranslator.jsx
   -> POST /api/translation/translate (Express validates and checks cache)
-  -> private FastAPI /translate (token check and model inference)
+  -> Groq chat completions (server-only API key)
   -> translated text returned to the browser
 ```
 
@@ -185,7 +147,7 @@ WebsiteTranslator.jsx
 | `server/schema.sql` | Base PostgreSQL tables and relationships. |
 | `server/migrations/` | SQL changes for databases that need later features or schema updates. |
 | `server/scripts/` | Admin account creation, demo data, and migration runner. |
-| `translation-service/app.py` | Private FastAPI app and local translation model inference. |
+| `translation-service/app.py` | Legacy local translation service; not used by the current website. |
 
 ## Uploaded images
 
