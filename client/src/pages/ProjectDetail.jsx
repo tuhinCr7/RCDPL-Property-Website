@@ -15,7 +15,6 @@ import PlotStatusSelect from "../components/PlotStatusSelect";
 import InquirySection from "../components/InquirySection";
 import ProjectGallery from "../components/ProjectGallery";
 
-const MANAGERS = ["content_admin", "sys_admin"];
 const STAFF = ["sales", "content_admin", "sys_admin"];
 const pick = (obj, keys) =>
   keys
@@ -29,9 +28,9 @@ export default function ProjectDetail() {
   const { slug } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
-  const isManager = !!user && MANAGERS.includes(user.role);
-  const isStaff = !!user && STAFF.includes(user.role);
+  const { user, isManager, isAgent } = useAuth();
+  const canInquire = !isManager && !isAgent;
+  const isStaff = !!user && (STAFF.includes(user.role) || isAgent || isManager);
   const [project, setProject] = useState(null);
   const [plots, setPlots] = useState([]);
   const [error, setError] = useState("");
@@ -154,9 +153,9 @@ export default function ProjectDetail() {
               "A thoughtfully planned development designed for enduring value."}
           </p>
           <div className="project-actions">
-            <button className="project-inquiry" onClick={requestInfo}>
+            {canInquire && <button className="project-inquiry" onClick={requestInfo}>
               Request information <Send size={16} />
-            </button>
+            </button>}
             <a href="#inventory" className="project-secondary">
               View inventory <ArrowUpRight size={16} />
             </a>
@@ -271,7 +270,7 @@ export default function ProjectDetail() {
                     <td>
                       <StatusBadge status={plot.status} />
                     </td>
-                    <td>
+                    {canInquire && <td>
                       {plot.status !== "sold" && (
                         <button
                           className="btn btn-sm btn-outline-success"
@@ -280,7 +279,7 @@ export default function ProjectDetail() {
                           Enquire
                         </button>
                       )}
-                    </td>
+                    </td>}
                     {isManager && (
                       <td>
                         <div className="d-flex gap-2 align-items-center">
@@ -307,14 +306,14 @@ export default function ProjectDetail() {
           </div>
         )}
       </section>
-      <InquirySection
+      {canInquire && <InquirySection
         id="enquiry"
         project={project}
         plots={plots}
         selectedPlotId={selectedPlotId}
         eyebrowEn="Speak with our team"
         eyebrowBn="আমাদের দলের সাথে কথা বলুন"
-      />
+      />}
     </section>
   );
 }

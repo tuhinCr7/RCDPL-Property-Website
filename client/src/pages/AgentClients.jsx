@@ -111,6 +111,7 @@ export default function AgentClients() {
                   <td>
                     <Link to={`/agent/clients/${c.id}`}><strong>{c.name}</strong></Link>
                     <small>{c.phone || '—'} · {c.email || '—'}</small>
+                    {c.chatbot_generated && <small className="text-success fw-semibold">AI assistant inquiry</small>}
                   </td>
                   <td>
                     <strong>{c.project_name || '—'}</strong>

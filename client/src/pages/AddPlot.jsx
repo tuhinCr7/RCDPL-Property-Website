@@ -8,8 +8,8 @@ export default function AddPlot() {
   const navigate = useNavigate();
   const [project, setProject] = useState(null);
   const [form, setForm] = useState({
-    plot_number: '', block: '', size_sqft: '', price: '', facing: 'north',
-    is_corner: false, road_width_ft: 30, possession_status: 'ready', status: 'available',
+    plot_number: '', price: '', facing: 'north',
+    possession_status: 'ready', status: 'available',
   });
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -54,27 +54,23 @@ export default function AddPlot() {
       {error && <div className="alert alert-danger">{error}</div>}
       <form onSubmit={submit}>
         <input className="form-control mb-3" placeholder="Plot number" required value={form.plot_number} onChange={set('plot_number')} />
-        <input className="form-control mb-3" placeholder="Block" value={form.block} onChange={set('block')} />
-        <input className="form-control mb-3" type="number" placeholder="Size (sqft)" required value={form.size_sqft} onChange={set('size_sqft')} />
-        <input className="form-control mb-3" type="number" placeholder="Price" required value={form.price} onChange={set('price')} />
-        <select className="form-select mb-3" value={form.facing} onChange={set('facing')}>
+        <label className="form-label" htmlFor="plot-price">Price</label>
+        <input id="plot-price" className="form-control mb-3" type="number" min="0" step="0.01" placeholder="Price" required value={form.price} onChange={set('price')} />
+        <label className="form-label" htmlFor="plot-facing">Facing</label>
+        <select id="plot-facing" className="form-select mb-3" value={form.facing} onChange={set('facing')}>
           <option value="north">North</option><option value="south">South</option>
           <option value="east">East</option><option value="west">West</option>
         </select>
-        <input className="form-control mb-3" type="number" placeholder="Road width (ft)" value={form.road_width_ft} onChange={set('road_width_ft')} />
-        <select className="form-select mb-3" value={form.possession_status} onChange={set('possession_status')}>
+        <label className="form-label" htmlFor="plot-possession">Development status</label>
+        <select id="plot-possession" className="form-select mb-3" value={form.possession_status} onChange={set('possession_status')}>
           <option value="ready">Ready</option><option value="soon">Soon</option>
           <option value="under_dev">Under development</option>
         </select>
-        <select className="form-select mb-3" value={form.status} onChange={set('status')}>
+        <label className="form-label" htmlFor="plot-status">Availability</label>
+        <select id="plot-status" className="form-select mb-3" value={form.status} onChange={set('status')}>
           <option value="available">Available</option><option value="booked">Booked</option>
-          <option value="sold">Sold</option>
         </select>
-        <div className="form-check mb-3">
-          <input type="checkbox" className="form-check-input" id="corner" checked={form.is_corner} onChange={set('is_corner')} />
-          <label htmlFor="corner" className="form-check-label">Corner plot</label>
-        </div>
-        <label className="form-label">Plot images</label>
+        <label className="form-label">Picture</label>
         <input
           type="file"
           accept="image/*"
@@ -88,7 +84,7 @@ export default function AddPlot() {
             }
           }}
         />
-        <small className="text-muted d-block mb-3">You can select up to 10 images.</small>
+        <small className="text-muted d-block mb-3">Image files only. You can select up to 10 pictures.</small>
         <button className="btn btn-primary me-2" disabled={saving}>
           {saving ? 'Saving…' : 'Save Plot'}
         </button>

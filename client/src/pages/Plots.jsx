@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import api, { errMsg } from "../api";
 import StatusBadge from "../components/StatusBadge";
+import { useAuth } from "../context/AuthContext";
 
 const DEFAULT_FILTERS = {
   location: "",
@@ -62,6 +63,8 @@ const toUrlParams = (filters) => {
 };
 
 export default function Plots() {
+  const { isManager, isAgent } = useAuth();
+  const canInquire = !isManager && !isAgent;
   const [params, setParams] = useSearchParams();
   const [filters, setFilters] = useState(() => readFilters(params));
   const [plots, setPlots] = useState([]);
@@ -240,17 +243,17 @@ export default function Plots() {
               <th>Price</th>
               <th>Facing</th>
               <th>Status</th>
-              <th aria-label="Action" />
+              {canInquire && <th aria-label="Action" />}
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan="7">Loading plots…</td>
+                <td colSpan={canInquire ? 7 : 6}>Loading plots…</td>
               </tr>
             ) : plots.length === 0 ? (
               <tr>
-                <td colSpan="7">
+                <td colSpan={canInquire ? 7 : 6}>
                   {error
                     ? "Could not load plots. Please try again."
                     : "No plots match your filters."}
@@ -271,7 +274,7 @@ export default function Plots() {
                   <td>
                     <StatusBadge status={p.status} />
                   </td>
-                  <td className="text-end">
+                  {canInquire && <td className="text-end">
                     {p.status !== "sold" && (
                       <Link
                         className="btn btn-sm btn-outline-success"
@@ -280,7 +283,7 @@ export default function Plots() {
                         Enquire
                       </Link>
                     )}
-                  </td>
+                  </td>}
                 </tr>
               ))
             )}

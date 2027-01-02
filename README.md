@@ -9,6 +9,7 @@ RCPDL is a real estate website and internal CRM for RC Property Development Ltd.
 - Provides manager tools for projects, plots, inquiries, homepage content, agents, and project assignments.
 - Provides an agent workspace for assigned clients, notes, activities, and follow-ups.
 - Can translate rendered English website content into Bengali through Groq. Translation is optional; the English site works without it.
+- Includes a public English/Bengali property assistant that searches published property records and submits callback requests through the existing inquiry and agent workflow.
 
 ## Requirements
 
@@ -36,6 +37,12 @@ node scripts/runMigration.js migrations/translations.sql
 ```
 
 The translation migration adds a persistent cache table. Translation can still run without the cache table, but saved translations will not persist across API restarts.
+
+The property assistant stores conversations in PostgreSQL. Apply its migration to an existing database before deploying the API:
+
+```bash
+node scripts/runMigration.js migrations/chatbot.sql
+```
 
 ## 2. Configure the API
 
@@ -108,6 +115,8 @@ node scripts/seed.js
 ## Translation setup
 
 The browser asks the Express API for translations. The API calls Groq’s OpenAI-compatible chat completions endpoint; the browser never receives the Groq key. Set `GROQ_API_KEY` in `server/.env` and restart the API. `GROQ_TRANSLATION_MODEL` defaults to `openai/gpt-oss-20b`. The English site continues to work if the key is absent. The browser and optional PostgreSQL cache reduce repeated requests.
+
+The property assistant uses the same backend `GROQ_API_KEY` and `GROQ_TRANSLATION_MODEL`; it has no separate API credential. If Groq is unavailable, the assistant can still return database-backed property cards and a fallback response. Chat callback requests become regular unassigned leads for managers to route through the existing assignment tools. Assigned agents can read the linked assistant transcript in the client profile.
 
 ## How requests move through the app
 

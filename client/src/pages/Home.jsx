@@ -19,6 +19,7 @@ import {
 import api, { assetUrl } from "../api";
 import { useLanguage } from "../context/LanguageContext";
 import { useSiteSettings } from "../context/SiteSettingsContext";
+import { useAuth } from "../context/AuthContext";
 import StatusBadge from "../components/StatusBadge";
 
 const toKatha = (sqft) =>
@@ -47,6 +48,8 @@ const statusLabel = (status, isBangla) => {
 export default function Home() {
   const { isBangla } = useLanguage();
   const { settings } = useSiteSettings();
+  const { isManager, isAgent } = useAuth();
+  const canInquire = !isManager && !isAgent;
   const navigate = useNavigate();
 
   const [projects, setProjects] = useState([]);
@@ -288,7 +291,7 @@ export default function Home() {
   const whyIcons = [Compass, MapPin, Landmark, Users];
 
   return (
-    <div className="rc-home" data-no-translate>
+    <div className="rc-home">
       {/* 1. HERO SECTION */}
       <section
         className="rc-hero"
@@ -489,9 +492,9 @@ export default function Home() {
           {plots.length === 0 ? (
             <div className="rc-empty-box">
               <p>{copy.noPlots}</p>
-              <Link to="/contact" className="rc-btn-outline-green">
+              {canInquire && <Link to="/contact" className="rc-btn-outline-green">
                 {copy.ctaSubmit}
-              </Link>
+              </Link>}
             </div>
           ) : (
             <>
@@ -547,7 +550,7 @@ export default function Home() {
                           </div>
                         </dl>
                         <Link
-                          to={`/projects/${plot.project_slug}?plot=${plot.id}#enquiry`}
+                          to={canInquire ? `/projects/${plot.project_slug}?plot=${plot.id}#enquiry` : `/projects/${plot.project_slug}`}
                           className="rc-plot-cta"
                         >
                           {copy.viewDetails} <ArrowRight size={15} aria-hidden="true" />
@@ -666,9 +669,9 @@ export default function Home() {
             <Link to={copy.ctaPrimaryLink} className="rc-btn-ghost">
               {copy.ctaPrimary}
             </Link>
-            <Link to={copy.ctaSubmitLink} className="rc-btn-gold">
+            {canInquire && <Link to={copy.ctaSubmitLink} className="rc-btn-gold">
               {copy.ctaSubmit} <ArrowRight size={16} aria-hidden="true" />
-            </Link>
+            </Link>}
           </div>
         </div>
       </section>

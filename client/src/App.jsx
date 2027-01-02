@@ -5,6 +5,7 @@ import { Phone } from 'lucide-react';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import ProtectedRoute from './components/ProtectedRoute';
+import { useAuth } from './context/AuthContext';
 
 import Home from './pages/Home';
 import Login from './pages/Login';
@@ -41,6 +42,7 @@ import InquiryDetails from './pages/InquiryDetails';
 import PublicAgentFeedback from './pages/PublicAgentFeedback';
 import AdminAgentPerformance from './pages/AdminAgentPerformance';
 import WebsiteTranslator from './components/WebsiteTranslator';
+import PropertyChatbot from './components/PropertyChatbot';
 
 const MANAGERS = ['content_admin', 'sys_admin', 'super_admin'];
 const AGENT = ['agent'];
@@ -57,6 +59,8 @@ function NotFound() {
 
 export default function App() {
   const location = useLocation();
+  const { isManager, isAgent } = useAuth();
+  const canInquire = !isManager && !isAgent;
   const isWorkspaceRoute =
     location.pathname.startsWith('/admin') || location.pathname.startsWith('/agent');
   const isHomeRoute = location.pathname === '/';
@@ -139,6 +143,7 @@ export default function App() {
         </main>
       )}
       {!isWorkspaceRoute && <Footer />}
+      {!isWorkspaceRoute && canInquire && <PropertyChatbot />}
       {!isWorkspaceRoute && (
         <a
           className="rc-float-contact"

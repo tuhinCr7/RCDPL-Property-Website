@@ -183,7 +183,7 @@ export default function AgentClientDetail() {
   if (error && !data) return <div className="alert alert-danger">{error}</div>;
   if (!data) return null;
 
-  const { client, status_history: history, activities, feedback = [], messages = [] } = data;
+  const { client, status_history: history, activities, feedback = [], messages = [], chat_transcript: chatTranscript = [] } = data;
   const followups = activities.filter((a) => a.next_followup);
   const isResolved = client.status === 'closed';
 
@@ -369,6 +369,16 @@ export default function AgentClientDetail() {
                 </form>
               </div>
             </section>
+
+            {chatTranscript.length > 0 && <section className="admin-table-card">
+              <div className="p-3 border-bottom"><h5 className="mb-0">AI Assistant Conversation</h5><small className="text-muted">The customer’s conversation before requesting a callback</small></div>
+              <div className="p-3" style={{ maxHeight: 420, overflowY: 'auto' }}>
+                {chatTranscript.map((entry) => <article key={entry.id} className="border-bottom py-2 small">
+                  <div className="d-flex justify-content-between gap-2"><strong>{entry.sender === 'assistant' ? 'RCPDL Assistant' : client.name}</strong><span className="text-muted">{formatDateTime(entry.created_at)}</span></div>
+                  <div className="mt-1" style={{ whiteSpace: 'pre-wrap' }}>{entry.message}</div>
+                </article>)}
+              </div>
+            </section>}
 
             <section className="admin-table-card">
               <div className="p-3 border-bottom"><h5 className="mb-0">Follow-up Schedule</h5></div>

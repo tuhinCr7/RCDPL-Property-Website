@@ -241,6 +241,7 @@ router.get('/clients', asyncHandler(async (req, res) => {
             l.project_id, l.plot_id, l.created_at, l.assigned_at, l.updated_at,
             p.name AS project_name, p.slug AS project_slug, p.location AS project_location,
             pl.plot_number, pl.size_sqft, pl.price AS plot_price,
+            EXISTS (SELECT 1 FROM chat_conversations cc WHERE cc.inquiry_id = l.id) AS chatbot_generated,
             (SELECT MAX(ca.created_at) FROM client_activities ca WHERE ca.inquiry_id = l.id AND ca.agent_id = $1) AS last_contact_at,
             (SELECT MIN(ca.next_followup) FROM client_activities ca
              WHERE ca.inquiry_id = l.id AND ca.agent_id = $1 AND ca.followup_status = 'pending') AS next_followup
@@ -265,7 +266,8 @@ router.get('/clients/:id', asyncHandler(async (req, res) => {
     `SELECT l.id, l.name, l.email, l.phone, l.message, l.status, l.notes,
             l.project_id, l.plot_id, l.created_at, l.assigned_at, l.updated_at,
             p.name AS project_name, p.slug AS project_slug, p.location AS project_location,
-            pl.plot_number, pl.size_sqft, pl.price AS plot_price, pl.facing AS plot_facing
+            pl.plot_number, pl.size_sqft, pl.price AS plot_price, pl.facing AS plot_facing,
+            EXISTS (SELECT 1 FROM chat_conversations cc WHERE cc.inquiry_id = l.id) AS chatbot_generated
      FROM leads l
      LEFT JOIN projects p ON p.id = l.project_id
      LEFT JOIN plots pl ON pl.id = l.plot_id
@@ -274,7 +276,7 @@ router.get('/clients/:id', asyncHandler(async (req, res) => {
   );
   if (!clientRes.rows[0]) return res.status(404).json({ message: 'Client not found' });
 
-  const [historyRes, activitiesRes, feedbackRes, messagesRes] = await Promise.all([
+  const [historyRes, activitiesRes, feedbackRes, messagesRes, chatMessagesRes] = await Promise.all([
     pool.query(
       `SELECT h.*, u.username AS updated_by_name, u.role AS updated_by_role
        FROM lead_status_history h
@@ -304,6 +306,12 @@ router.get('/clients/:id', asyncHandler(async (req, res) => {
        WHERE m.inquiry_id = $1 AND m.agent_id = $2 ORDER BY m.created_at ASC`,
       [id, req.user.id]
     ),
+    pool.query(
+      `SELECT m.id, m.sender, m.message, m.created_at
+       FROM chat_conversations c JOIN chat_messages m ON m.conversation_id = c.id
+       WHERE c.inquiry_id = $1 ORDER BY m.created_at ASC, m.id ASC`,
+      [id]
+    ),
   ]);
 
   res.json({
@@ -315,6 +323,7 @@ router.get('/clients/:id', asyncHandler(async (req, res) => {
       ...message,
       sender_name: message.sender_role === 'agent' ? 'You' : (message.sender_name || 'Customer'),
     })),
+    chat_transcript: chatMessagesRes.rows,
   });
 }));
 

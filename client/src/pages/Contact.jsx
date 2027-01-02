@@ -4,9 +4,12 @@ import { ArrowLeft } from 'lucide-react';
 import api from '../api';
 import { useLanguage } from '../context/LanguageContext';
 import InquirySection from '../components/InquirySection';
+import { useAuth } from '../context/AuthContext';
 
 export default function Contact() {
   const { isBangla } = useLanguage();
+  const { isManager, isAgent } = useAuth();
+  const canInquire = !isManager && !isAgent;
   const [projects, setProjects] = useState([]);
 
   useEffect(() => {
@@ -23,12 +26,12 @@ export default function Contact() {
           <ArrowLeft size={16} /> {isBangla ? 'হোমে ফিরে যান' : 'Back to Home'}
         </Link>
       </div>
-      <InquirySection
+      {canInquire ? <InquirySection
         id="contact-inquiry"
         projectsList={projects}
         eyebrowEn="Contact RCPDL"
         eyebrowBn="RCPDL-এর সাথে যোগাযোগ"
-      />
+      /> : <p className="text-muted">{isBangla ? 'এই পৃষ্ঠাটি গ্রাহক অনুসন্ধানের জন্য।' : 'This page is for customer inquiries.'}</p>}
     </div>
   );
 }
